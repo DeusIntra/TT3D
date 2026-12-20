@@ -1,0 +1,1000 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "id": "SeObBsf5Q6I3",
+      "metadata": {
+        "id": "SeObBsf5Q6I3"
+      },
+      "source": [
+        "# Text-to-3D v8.4\n",
+        "\n",
+        "Standalone Python pipeline for Colab T4. v8.4 keeps the upstream `dev/all_triton` FlexGEMM sparse-convolution backend and adds an in-notebook PyTorch sparse grid-sampling compatibility fallback for the API required by Pixal3D mesh rendering. The setup subprocess smoke test now checks the Pixal3D core imports without importing the renderer before that compatibility layer is installed.\n",
+        "\n",
+        "The grid-sampling fallback uses sparse coordinate lookup and trilinear interpolation in bounded chunks; it does not create a dense voxel volume. The actual T4 sparse-convolution CUDA smoke test remains mandatory before model weights are loaded. This notebook is not considered T4-verified until those runtime checks pass.\n"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "h0e9yQ4wQ6JD",
+      "metadata": {
+        "id": "h0e9yQ4wQ6JD"
+      },
+      "source": [
+        "## Prompt assistant"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "v62-cell-02",
+      "metadata": {
+        "id": "v62-cell-02"
+      },
+      "source": [
+        "Скопируй следующую инструкцию во внешний ИИ. Он должен вернуть только два самостоятельных блока: `CHARACTER_PROMPT` и `POSE_PROMPT`. Не описывай повторно стандартную A-pose, требования к ракурсам, кадрированию, свету и пригодности геометрии — блокнот добавит их автоматически.\n"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "v62-cell-03",
+      "metadata": {
+        "id": "v62-cell-03"
+      },
+      "source": [
+        "```text\n",
+        "Ты создаёшь короткие, конкретные промпты для генерации персонажей, предназначенных для последующей реконструкции в 3D.\n",
+        "\n",
+        "Верни только два блока:\n",
+        "\n",
+        "CHARACTER_PROMPT:\n",
+        "Опиши внешность персонажа: телосложение и анатомические особенности, лицо, волосы, одежду, обувь, материалы, цвета, аксессуары и отличительные признаки. Укажи художественный стиль только если он нужен пользователю. Не добавляй технические инструкции о камере, ракурсах, кадрировании, освещении или A-pose.\n",
+        "\n",
+        "POSE_PROMPT:\n",
+        "Опиши желаемую позу готовой 3D-модели для будущего этапа позирования/риггинга. Если поза не задана, оставь блок пустым. Не повторяй стандартную A-pose для генерации исходного изображения.\n",
+        "\n",
+        "Учитывай, что персонаж будет восстанавливаться по четырём видам (спереди, сзади, 90 градусов поворота слева, 90 градусов поворота справа). Избегай неоднозначных деталей: парящих или отсоединённых прядей волос, украшений и ремней без видимой опоры, очень тонких висящих элементов, деталей, сливающихся с телом/одеждой, нечитаемых пересечений конечностей и слишком мелких элементов, которые не видны на нескольких ракурсах. Не удаляй характерные детали персонажа без необходимости. Описание должно создавать 3D-модель персонажа, готового для 3D-печати.\n",
+        "\n",
+        "Формат ответа:\n",
+        "CHARACTER_PROMPT = \"\"\"\n",
+        "...\n",
+        "\"\"\"\n",
+        "\n",
+        "POSE_PROMPT: \"\"\"\n",
+        "...\n",
+        "\"\"\"\n",
+        "\n",
+        "Пример входного запроса:\n",
+        "«Создай лесную фею. Взрослая, стройная, с естественными чертами лица, зелёными глазами и каштановыми волосами до плеч. Одежда из листьев и ткани природных оттенков, полупрозрачные крылья с прожилками. Для будущей позы хочу, чтобы она парила над землёй, слегка повернув корпус и вытянув одну руку вперёд».\n",
+        "\n",
+        "Пример правильного ответа:\n",
+        "CHARACTER_PROMPT:\n",
+        "A low-poly 3D render of a forest fairy with a slender build, natural facial features, green eyes, and shoulder-length chestnut hair. She wears a fitted nature-inspired outfit made of layered leaves and soft fabric in muted green and brown tones. A pair of translucent, veined wings is firmly attached to her upper back. Her design includes subtle botanical details and a cohesive, organic appearance.\n",
+        "\n",
+        "POSE_PROMPT:\n",
+        "The fairy is hovering above the ground with her torso slightly turned. One arm is extended forward while the other is relaxed near her body. One leg is gently bent and the other extends downward, creating a balanced floating pose.\n",
+        "\n",
+        "Пример показывает только принцип разделения описания внешности и будущей позы. Не копируй персонажа, детали или формулировки примера, если пользователь просит другое.\n",
+        "\n",
+        "Общайся на русском, но помни, что оба промпта обязаны быть на английском языке. Подтверди, что готов принять описание.\n",
+        "```"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "P7Xdpz6kQ6JG",
+      "metadata": {
+        "id": "P7Xdpz6kQ6JG"
+      },
+      "source": [
+        "## Настройки"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "ngTZdZ48UY0A",
+      "metadata": {
+        "id": "ngTZdZ48UY0A"
+      },
+      "source": [
+        "### Персонаж"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 1,
+      "id": "i-p7K5ZIQ6JI",
+      "metadata": {
+        "id": "i-p7K5ZIQ6JI"
+      },
+      "outputs": [],
+      "source": [
+        "CHARACTER_NAME = \"Marcille Donato\"\n",
+        "CHARACTER_PROMPT = \"A low poly 3d render of a cute and young female elf with a slender build and fair skin. She has large green eyes, a small nose, and a cheerful, open-mouthed expression. Her ears are long and pointed, extending outward. She has long blonde hair styled with two front braids tied with small red ribbons, and a red bow on top of her head. She wears a long, dark blue tunic with long sleeves featuring visible cross-stitch details on the cuffs and skirt, layered under a matching blue capelet with a pale yellow border and a red ribbon tie at the neck. Underneath the tunic, she wears loose beige trousers and simple strappy sandals. A wide brown leather belt with a square metal buckle sits at her waist, holding a thick, closed book tucked into the left side and a square brown leather pouch attached to the right side. She carries a large brown leather backpack on her back, with a rolled-up sleeping mat securely strapped to the top. All elements are clearly defined and cohesive for 3D reconstruction.\"\n",
+        "POSE_PROMPT = \"The character stands in a relaxed, dynamic pose. Her right arm is bent at the elbow, with the hand firmly gripping a vertical staff resting on the ground. Her left arm is raised and bent at the elbow, with the hand open and fingers gently curled. Her right leg is straight, bearing her weight, while her left leg is slightly bent at the knee and stepping forward. Her torso faces forward with a subtle turn, and her head is tilted slightly upward.\""
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "U3VXYxPRQ6JJ",
+      "metadata": {
+        "id": "U3VXYxPRQ6JJ"
+      },
+      "source": [
+        "### Настройки режимов"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 2,
+      "id": "oLVSo5LqQ6JK",
+      "metadata": {
+        "id": "oLVSo5LqQ6JK"
+      },
+      "outputs": [],
+      "source": [
+        "# NORMALIZATION_MODE: standard | skip\n",
+        "# standard — сгенерировать исходный Front выбранной IMAGE_GENERATION_MODEL.\n",
+        "# skip — использовать уже существующий front.png.\n",
+        "NORMALIZATION_MODE = \"standard\"\n",
+        "\n",
+        "# RUN_MODE: full | images | reconstruct | rig\n",
+        "RUN_MODE = \"reconstruct\"\n",
+        "\n",
+        "# STOP_AFTER: normalization | views | reconstruction | rigging\n",
+        "STOP_AFTER = \"reconstruction\"\n",
+        "\n",
+        "# False — использовать валидные существующие результаты; True — безопасно заменить.\n",
+        "REPLACE_EXISTING = False"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "95NAx7YHQ6JM",
+      "metadata": {
+        "id": "95NAx7YHQ6JM"
+      },
+      "source": [
+        "### Константы"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 3,
+      "id": "VEnwagy9Q6JN",
+      "metadata": {
+        "id": "VEnwagy9Q6JN"
+      },
+      "outputs": [],
+      "source": [
+        "from pathlib import Path\n",
+        "\n",
+        "ANXIETY_MODE = True  # Внутренний переключатель подробной диагностики.\n",
+        "\n",
+        "DRIVE_PROJECT_ROOT = Path(\"/content/drive/MyDrive/Text_to_3D\")\n",
+        "CONTENT_DIR = Path(\"/content/text_to_3d\")\n",
+        "A_POSE = \"\"\"\n",
+        "Strict symmetrical anatomical A-pose, full-body straight-on front view.\n",
+        "\n",
+        "The character stands perfectly upright, facing directly toward the camera. The chest, shoulders, waist, pelvis, knees and feet are aligned with the camera. The torso and pelvis face directly forward with absolutely no rotation or twisting. Both shoulders are at the same height. The hips are level and perfectly frontal.\n",
+        "\n",
+        "Both arms are extended symmetrically outward and downward at approximately 35 degrees below horizontal. Elbows fully extended, arms straight, wrists neutral, hands open with fingers naturally separated. Both arms have identical angles and positions.\n",
+        "\n",
+        "Both legs are straight, parallel and evenly spaced. Weight distributed equally between both feet. Both feet point directly forward.\n",
+        "\n",
+        "Neutral anatomical reference pose, rigidly symmetrical body alignment, designed for multi-view 3D reconstruction and character rigging.\n",
+        "\n",
+        "No contrapposto, no hip shift, no shoulder tilt, no torso twist, no three-quarter body rotation, no asymmetrical arm positioning, no bent elbows.\n",
+        "\"\"\"\n",
+        "\n",
+        "# Backend генерации: NoctQ основной; Qwen — альтернативный. Это профиль модели, не режим запуска.\n",
+        "IMAGE_GENERATION_MODEL = \"noctq\"  # noctq | qwen\n",
+        "\n",
+        "# NoctQ V4: INT8 ConvRot transformer checkpoint.\n",
+        "NOCTQ_MODEL_ID = \"Noctaluna/Noct-Q-Uncensored-Qwen-Image-2.1\"\n",
+        "NOCTQ_MODEL_REVISION = \"a81b9af51120a78e285e57906f2250a2a02080e9\"\n",
+        "NOCTQ_CHECKPOINT = \"NoctQ_V4_int8_convrot.safetensors\"\n",
+        "NOCTQ_NUM_INFERENCE_STEPS = 25\n",
+        "NOCTQ_GUIDANCE_SCALE = 3.0\n",
+        "NOCTQ_NEGATIVE_PROMPT = (\n",
+        "    \"low quality, blurry, distorted anatomy, extra limbs, missing fingers, \"\n",
+        "    \"cropped body, text, watermark, extra character, asymmetrical pose\"\n",
+        ")\n",
+        "NOCTQ_USE_KV_CACHE = False\n",
+        "\n",
+        "# Базовые компоненты Qwen Image 2.1: Qwen3-VL text encoder и BF16 VAE.\n",
+        "# В NoctQ backend используется стандартный HF text encoder в NF4, а не ComfyUI-format encoder.\n",
+        "QWEN_MODEL_ID = \"Qwen/Qwen-Image-2.1\"\n",
+        "QWEN_QUANTIZATION_MODE = \"nf4\"  # nf4 | fp16; NF4 выбран для ограниченной памяти Colab T4.\n",
+        "QWEN_NUM_INFERENCE_STEPS = 40\n",
+        "QWEN_SEED = None  # None — случайный seed для каждого изображения; число — фиксированный seed.\n",
+        "\n",
+        "MODEL_REFERENCES = {\n",
+        "    \"noctq_v4\": f\"{NOCTQ_MODEL_ID}/{NOCTQ_CHECKPOINT}\",\n",
+        "    \"qwen_image_2_1\": QWEN_MODEL_ID,\n",
+        "    \"birefnet\": \"ZhengPeng7/BiRefNet\",\n",
+        "    \"pixal3d\": \"TencentARC/Pixal3D (official multi-view Python API)\",\n",
+        "    \"unirig\": \"VAST-AI-Research/UniRig\",\n",
+        "}\n",
+        "\n",
+        "PROMPT_INJECTION_COMMON = \"\"\"\n",
+        "One complete character, full body, orthographic character reference,\n",
+        "eye-level camera, centered, entire body visible from head to feet with clear\n",
+        "margins. Keep both arms, hands, fingers, legs and feet readable and separated.\n",
+        "Use consistent anatomy and a clear silhouette. All clothing (if present), hair and accessories\n",
+        "must be physically attached or visibly supported; avoid floating or detached\n",
+        "strands, ornaments, belts, straps and fragments. Avoid unsupported thin hanging\n",
+        "elements, ambiguous limb intersections, hidden/missing body parts, fused shapes,\n",
+        "and tiny details that cannot be recognized from multiple views. Neutral even\n",
+        "lighting, simple unobtrusive background, no text, watermark or extra characters.\n",
+        "\n",
+        "Hair must have a simplified, chunky appearance,\n",
+        "similar to simplified anime character hair.\n",
+        "\n",
+        "Build the hairstyle from a small number of large, thick,\n",
+        "well-defined sculptural locks and connected hair masses.\n",
+        "\n",
+        "Individual locks must be broad, solid and substantial,\n",
+        "with smooth surfaces and simple, clearly readable shapes.\n",
+        "\n",
+        "Use an intentionally simplified hairstyle silhouette.\n",
+        "\n",
+        "Avoid thin individual hair strands, fine string-like locks,\n",
+        "wispy flyaway hairs, intricate layered strands,\n",
+        "fine hair fibers and excessive strand-level detail.\n",
+        "\n",
+        "No floating or detached hair pieces.\n",
+        "Hair must form a cohesive, solid hairstyle suitable for 3D reconstruction\n",
+        "and physical 3D printing.\n",
+        "\"\"\"\n",
+        "\n",
+        "IMAGE_SIZE = (1024, 1024)"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "9uXxxGP2Q6JO",
+      "metadata": {
+        "id": "9uXxxGP2Q6JO"
+      },
+      "source": [
+        "### Custom"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 4,
+      "id": "dhdHc0cwQ6JO",
+      "metadata": {
+        "id": "dhdHc0cwQ6JO"
+      },
+      "outputs": [],
+      "source": [
+        "# Дополнительные модели и LoRA добавляются только после проверки совместимости.\n",
+        "CUSTOM_MODELS = []\n",
+        "CUSTOM_LORAS = []"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "8UAe81TuQ6JP",
+      "metadata": {
+        "id": "8UAe81TuQ6JP"
+      },
+      "source": [
+        "## Вещи, требующие разрешения"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "uUAleF6Tfmf8",
+      "metadata": {
+        "id": "uUAleF6Tfmf8"
+      },
+      "source": [
+        "### Google Drive"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 5,
+      "id": "8IPoxnw-Q6JP",
+      "metadata": {
+        "id": "8IPoxnw-Q6JP",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "765f5177-76f6-4c32-da5b-46c6bd88eccf"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Mounted at /content/drive\n"
+          ]
+        }
+      ],
+      "source": [
+        "from google.colab import drive\n",
+        "drive.mount(\"/content/drive\")\n",
+        "\n",
+        "if not DRIVE_PROJECT_ROOT.parent.exists():\n",
+        "    raise FileNotFoundError(\"Google Drive не подключён или MyDrive недоступен.\")\n",
+        "\n",
+        "ASSET_NAME = \"\".join(\n",
+        "    ch if ch.isalnum() or ch in \"._-\" else \"_\"\n",
+        "    for ch in CHARACTER_NAME.strip()\n",
+        ").strip(\"._-\") or \"Character\"\n",
+        "\n",
+        "ASSET_DIR = DRIVE_PROJECT_ROOT / ASSET_NAME\n",
+        "PROMPTS_DIR = ASSET_DIR / \"prompts\"\n",
+        "VIEWS_DIR = ASSET_DIR / \"views\"\n",
+        "THREE_D_DIR = ASSET_DIR / \"3d\"\n",
+        "BACKUP_DIR = ASSET_DIR / \"backups\"\n",
+        "\n",
+        "for folder in (PROMPTS_DIR, VIEWS_DIR, THREE_D_DIR, BACKUP_DIR):\n",
+        "    folder.mkdir(parents=True, exist_ok=True)\n",
+        "\n",
+        "(PROMPTS_DIR / \"character.txt\").write_text(\n",
+        "    CHARACTER_PROMPT.strip() + \"\\n\", encoding=\"utf-8\"\n",
+        ")\n",
+        "(PROMPTS_DIR / \"pose.txt\").write_text(\n",
+        "    POSE_PROMPT.strip() + \"\\n\", encoding=\"utf-8\"\n",
+        ")\n",
+        "\n",
+        "CONTENT_DIR.mkdir(parents=True, exist_ok=True)"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "oz_d1Q5QQ6JQ",
+      "metadata": {
+        "id": "oz_d1Q5QQ6JQ"
+      },
+      "source": [
+        "### Секреты"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 6,
+      "id": "SV461GEaQ6JQ",
+      "metadata": {
+        "id": "SV461GEaQ6JQ"
+      },
+      "outputs": [],
+      "source": [
+        "from google.colab import userdata\n",
+        "\n",
+        "def get_colab_secret(name, default=None):\n",
+        "    try:\n",
+        "        value = userdata.get(name)\n",
+        "    except Exception:\n",
+        "        return default\n",
+        "    return value if value else default\n",
+        "\n",
+        "# Secrets are optional for public repositories. Values are never printed.\n",
+        "HF_TOKEN = get_colab_secret(\"HF_TOKEN\")\n",
+        "CIVITAI_TOKEN = get_colab_secret(\"CIVITAI_TOKEN\")\n"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "YM5r5jnLQ6JR",
+      "metadata": {
+        "id": "YM5r5jnLQ6JR"
+      },
+      "source": [
+        "## Подготовка окружения"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import sys\n",
+        "\n",
+        "print(\"Python:\", sys.version)\n",
+        "\n",
+        "if sys.version_info[:2] != (3, 13):\n",
+        "    raise RuntimeError(\n",
+        "        f\"Ожидался Python 3.13 для выбранных wheels, получен {sys.version.split()[0]}\"\n",
+        "    )\n",
+        "\n",
+        "%pip install -q --no-cache-dir torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130"
+      ],
+      "metadata": {
+        "collapsed": true,
+        "id": "5adSePoGwGJA",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "9df06a25-478c-45b9-cb5b-95a2b30816a4"
+      },
+      "id": "5adSePoGwGJA",
+      "execution_count": 7,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Python: 3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]\n",
+            "\u001b[31mERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\n",
+            "ipython 7.34.0 requires jedi>=0.16, which is not installed.\n",
+            "bigframes 2.55.0 requires setuptools>=84.1.0, but you have setuptools 78.1.0 which is incompatible.\u001b[0m\u001b[31m\n",
+            "\u001b[0m"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import os\n",
+        "os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'"
+      ],
+      "metadata": {
+        "id": "noUGFJ2Drhta"
+      },
+      "id": "noUGFJ2Drhta",
+      "execution_count": 8,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 9,
+      "id": "WEXMWk-eQ6JR",
+      "metadata": {
+        "id": "WEXMWk-eQ6JR",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "84f321cc-8211-438d-e254-b08489943542"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Runtime готов: Tesla T4 | PyTorch 2.11.0+cu130\n"
+          ]
+        }
+      ],
+      "source": [
+        "import sys\n",
+        "import time\n",
+        "import shutil\n",
+        "import subprocess\n",
+        "import importlib.util\n",
+        "\n",
+        "if \"google.colab\" not in sys.modules and \"COLAB_RELEASE_TAG\" not in os.environ:\n",
+        "    if ANXIETY_MODE:\n",
+        "        print(\"Предупреждение: блокнот рассчитан на Google Colab.\")\n",
+        "\n",
+        "try:\n",
+        "    import torch\n",
+        "except ImportError as exc:\n",
+        "    raise RuntimeError(\"PyTorch отсутствует в Colab runtime.\") from exc\n",
+        "\n",
+        "if not torch.cuda.is_available():\n",
+        "    raise RuntimeError(\"Нужен Colab GPU runtime: CUDA GPU не обнаружен.\")\n",
+        "\n",
+        "GPU_NAME = torch.cuda.get_device_name(0)\n",
+        "if ANXIETY_MODE:\n",
+        "    print(f\"Runtime готов: {GPU_NAME} | PyTorch {torch.__version__}\")\n",
+        "\n",
+        "# Устанавливаем только базовые библиотеки обработки изображений.\n",
+        "# Модельные зависимости будут добавляться в соответствующих адаптерах.\n",
+        "%pip -q install pillow numpy bitsandbytes kornia comfy-kitchen==0.2.42"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 10,
+      "id": "c7xuC3ubkUsF",
+      "metadata": {
+        "id": "c7xuC3ubkUsF",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "e626c0a6-5748-48fd-f60a-e49c102aa309"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Qwen dependencies:\n",
+            "  diffusers: 0.43.0\n",
+            "  transformers: 5.24.1\n",
+            "  accelerate: 1.16.0\n",
+            "  bitsandbytes: 0.51.0\n",
+            "  safetensors: 0.8.0\n",
+            "  comfy_kitchen: 0.2.42\n"
+          ]
+        },
+        {
+          "output_type": "stream",
+          "name": "stderr",
+          "text": [
+            "Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.\n"
+          ]
+        },
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "PyTorch/CUDA оставлены без изменений.\n",
+            "Qwen Image 2.1 Modular API: доступен.\n",
+            "QwenImage21Transformer2DModel: доступен.\n",
+            "comfy-kitchen: доступен; INT8 Linear kernel: доступен.\n"
+          ]
+        }
+      ],
+      "source": [
+        "# Проверяем зависимости стандартного Qwen Image 2.1.\n",
+        "# PyTorch/CUDA здесь не переустанавливаются и не обновляются.\n",
+        "\n",
+        "import importlib.metadata\n",
+        "import importlib.util\n",
+        "\n",
+        "_REQUIRED_QWEN_PACKAGES = (\"diffusers\", \"transformers\", \"accelerate\", \"bitsandbytes\", \"safetensors\", \"comfy_kitchen\")\n",
+        "_missing = [name for name in _REQUIRED_QWEN_PACKAGES if importlib.util.find_spec(name) is None]\n",
+        "\n",
+        "if _missing:\n",
+        "    raise RuntimeError(\n",
+        "        \"Не установлены зависимости Qwen: \" + \", \".join(_missing) +\n",
+        "        \". Установи их отдельной ячейкой без обновления torch/CUDA, затем перезапусти runtime.\"\n",
+        "    )\n",
+        "\n",
+        "if ANXIETY_MODE:\n",
+        "    print(\"Qwen dependencies:\")\n",
+        "for _name in _REQUIRED_QWEN_PACKAGES:\n",
+        "    try:\n",
+        "        if ANXIETY_MODE:\n",
+        "            print(f\"  {_name}: {importlib.metadata.version(_name)}\")\n",
+        "    except importlib.metadata.PackageNotFoundError:\n",
+        "        if ANXIETY_MODE:\n",
+        "            print(f\"  {_name}: version unavailable\")\n",
+        "try:\n",
+        "    import comfy_kitchen\n",
+        "    if not callable(getattr(comfy_kitchen, \"int8_linear\", None)):\n",
+        "        raise RuntimeError(\"comfy-kitchen не экспортирует int8_linear; требуется совместимая CUDA-сборка.\")\n",
+        "    from diffusers import QwenImage21ModularPipeline, QwenImage21Transformer2DModel\n",
+        "    from diffusers.utils import logging as diffusers_logging\n",
+        "    from transformers.utils import logging as transformers_logging\n",
+        "    from huggingface_hub.utils import disable_progress_bars, enable_progress_bars\n",
+        "    if ANXIETY_MODE:\n",
+        "        diffusers_logging.set_verbosity_info()\n",
+        "        transformers_logging.set_verbosity_info()\n",
+        "        enable_progress_bars()\n",
+        "    else:\n",
+        "        diffusers_logging.set_verbosity_error()\n",
+        "        transformers_logging.set_verbosity_error()\n",
+        "        disable_progress_bars()\n",
+        "except Exception as exc:\n",
+        "    raise RuntimeError(\n",
+        "        \"Для раздельного исполнения нужен Diffusers с QwenImage21ModularPipeline. \"\n",
+        "        \"Обнови только diffusers/transformers/accelerate/bitsandbytes в отдельной ячейке; \"\n",
+        "        \"PyTorch и CUDA не обновляй.\"\n",
+        "    ) from exc\n",
+        "\n",
+        "if ANXIETY_MODE:\n",
+        "    print(\"PyTorch/CUDA оставлены без изменений.\")\n",
+        "    print(\"Qwen Image 2.1 Modular API: доступен.\")\n",
+        "    print(\"QwenImage21Transformer2DModel: доступен.\")\n",
+        "    print(\"comfy-kitchen: доступен; INT8 Linear kernel: доступен.\")"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 11,
+      "metadata": {
+        "id": "z5UMghnf6GIR",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "093b3e3a-52b2-4f77-cc4e-958c4f01b7e4"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Writing /content/convrot_loader.py\n"
+          ]
+        }
+      ],
+      "source": [
+        "%%writefile /content/convrot_loader.py\n",
+        "\"\"\"Minimal NoctQ INT8 ConvRot loader for Diffusers Qwen Image 2.1.\n",
+        "\n",
+        "Only supports comfy_quant format=int8_tensorwise, convrot=true.\n",
+        "Uses comfy-kitchen.int8_linear directly. No ComfyUI runtime, INT4, GGUF or LoRA.\n",
+        "\"\"\"\n",
+        "from __future__ import annotations\n",
+        "\n",
+        "import json\n",
+        "import math\n",
+        "import sys\n",
+        "\n",
+        "import torch\n",
+        "from torch import nn\n",
+        "\n",
+        "try:\n",
+        "    import comfy_kitchen\n",
+        "except Exception as exc:\n",
+        "    raise ImportError(\"convrot_loader requires comfy-kitchen\") from exc\n",
+        "\n",
+        "if not callable(getattr(comfy_kitchen, \"int8_linear\", None)):\n",
+        "    raise RuntimeError(\"Installed comfy-kitchen does not expose int8_linear\")\n",
+        "\n",
+        "\n",
+        "def _decode_marker(value: torch.Tensor) -> dict:\n",
+        "    try:\n",
+        "        raw = value.detach().to(\"cpu\").contiguous().numpy().tobytes()\n",
+        "        return json.loads(raw.decode(\"utf-8\"))\n",
+        "    except Exception as exc:\n",
+        "        raise ValueError(f\"Invalid .comfy_quant marker: {exc}\") from exc\n",
+        "\n",
+        "\n",
+        "def detect_convrot_layers(state_dict: dict) -> dict:\n",
+        "    \"\"\"Return the INT8 ConvRot layer plan from checkpoint metadata.\"\"\"\n",
+        "    plan = {}\n",
+        "    markers = [key for key in state_dict if key.endswith(\".comfy_quant\")]\n",
+        "    for key in markers:\n",
+        "        base = key[:-len(\".comfy_quant\")]\n",
+        "        meta = _decode_marker(state_dict[key])\n",
+        "        fmt = meta.get(\"format\")\n",
+        "        convrot = meta.get(\"convrot\")\n",
+        "        if fmt != \"int8_tensorwise\" or convrot is not True:\n",
+        "            raise RuntimeError(\n",
+        "                f\"Unsupported quantization at {base}: format={fmt!r}, convrot={convrot!r}; \"\n",
+        "                \"only int8_tensorwise + convrot=true is supported.\"\n",
+        "            )\n",
+        "        if f\"{base}.weight\" not in state_dict:\n",
+        "            raise KeyError(f\"{base}: .comfy_quant marker exists but .weight is missing\")\n",
+        "        if f\"{base}.weight_scale\" not in state_dict:\n",
+        "            raise KeyError(f\"{base}: .comfy_quant marker exists but .weight_scale is missing\")\n",
+        "        weight = state_dict[f\"{base}.weight\"]\n",
+        "        scale = state_dict[f\"{base}.weight_scale\"]\n",
+        "        if weight.dtype != torch.int8 or weight.ndim != 2:\n",
+        "            raise TypeError(f\"{base}.weight must be 2D torch.int8; got {weight.dtype} {tuple(weight.shape)}\")\n",
+        "        if scale.dtype != torch.float32 or tuple(scale.shape) != (weight.shape[0], 1):\n",
+        "            raise TypeError(\n",
+        "                f\"{base}.weight_scale must be float32 {(weight.shape[0], 1)}; \"\n",
+        "                f\"got {scale.dtype} {tuple(scale.shape)}\"\n",
+        "            )\n",
+        "        groupsize = int(meta.get(\"convrot_groupsize\", 256))\n",
+        "        if groupsize < 4 or groupsize & (groupsize - 1) or int(math.log(groupsize, 4)) != math.log(groupsize, 4):\n",
+        "            raise ValueError(f\"{base}: invalid ConvRot groupsize {groupsize}\")\n",
+        "        if weight.shape[1] % groupsize:\n",
+        "            raise ValueError(f\"{base}: in_features={weight.shape[1]} not divisible by groupsize={groupsize}\")\n",
+        "        plan[base] = {\"groupsize\": groupsize, \"shape\": tuple(weight.shape)}\n",
+        "    if not plan:\n",
+        "        raise RuntimeError(\"No .comfy_quant INT8 ConvRot markers found in NoctQ checkpoint\")\n",
+        "    return plan\n",
+        "\n",
+        "\n",
+        "class ConvRotInt8Linear(nn.Module):\n",
+        "    \"\"\"Inference-only Linear whose quantized payload stays in INT8 buffers.\"\"\"\n",
+        "    def __init__(self, in_features: int, out_features: int, bias: bool, groupsize: int):\n",
+        "        super().__init__()\n",
+        "        self.in_features = int(in_features)\n",
+        "        self.out_features = int(out_features)\n",
+        "        self.convrot_groupsize = int(groupsize)\n",
+        "        self.register_buffer(\"weight_int8\", torch.empty((out_features, in_features), dtype=torch.int8))\n",
+        "        self.register_buffer(\"weight_scale\", torch.empty((out_features, 1), dtype=torch.float32))\n",
+        "        if bias:\n",
+        "            self.register_buffer(\"bias\", torch.empty(out_features))\n",
+        "        else:\n",
+        "            self.register_buffer(\"bias\", None)\n",
+        "\n",
+        "    def _apply(self, fn, recurse=True):\n",
+        "        # Preserve INT8 payload and FP32 scales if a later .to(dtype=...) is used.\n",
+        "        old_weight = self.weight_int8\n",
+        "        old_scale = self.weight_scale\n",
+        "        super()._apply(fn, recurse=recurse)\n",
+        "        self.weight_int8 = old_weight.to(device=self.weight_int8.device)\n",
+        "        self.weight_scale = old_scale.to(device=self.weight_scale.device, dtype=torch.float32)\n",
+        "        return self\n",
+        "\n",
+        "    def forward(self, x: torch.Tensor) -> torch.Tensor:\n",
+        "        bias = self.bias.to(device=x.device, dtype=x.dtype) if self.bias is not None else None\n",
+        "        return comfy_kitchen.int8_linear(\n",
+        "            x.contiguous(),\n",
+        "            self.weight_int8,\n",
+        "            self.weight_scale,\n",
+        "            bias,\n",
+        "            x.dtype,\n",
+        "            convrot=True,\n",
+        "            convrot_groupsize=self.convrot_groupsize,\n",
+        "        )\n",
+        "\n",
+        "\n",
+        "def _resolve_module(model: nn.Module, path: str):\n",
+        "    try:\n",
+        "        return model.get_submodule(path)\n",
+        "    except (AttributeError, KeyError, IndexError) as exc:\n",
+        "        raise RuntimeError(f\"Quantized checkpoint layer '{path}' is absent from Diffusers model\") from exc\n",
+        "\n",
+        "\n",
+        "def _install_quantized_layers(model: nn.Module, plan: dict) -> list[str]:\n",
+        "    replaced = []\n",
+        "    failures = []\n",
+        "    for path, meta in plan.items():\n",
+        "        try:\n",
+        "            module = _resolve_module(model, path)\n",
+        "        except RuntimeError as exc:\n",
+        "            failures.append(str(exc))\n",
+        "            continue\n",
+        "        if not isinstance(module, nn.Linear):\n",
+        "            failures.append(\n",
+        "                f\"{path}: model module is {type(module).__module__}.{type(module).__name__}, \"\n",
+        "                \"expected torch.nn.Linear\"\n",
+        "            )\n",
+        "            continue\n",
+        "        expected = meta[\"shape\"]\n",
+        "        actual = (module.out_features, module.in_features)\n",
+        "        if actual != expected:\n",
+        "            failures.append(f\"{path}: checkpoint shape={expected}, model Linear shape={actual}\")\n",
+        "            continue\n",
+        "        parent_path, _, child_name = path.rpartition(\".\")\n",
+        "        parent = model.get_submodule(parent_path) if parent_path else model\n",
+        "        with torch.device(\"meta\"):\n",
+        "            replacement = ConvRotInt8Linear(\n",
+        "                module.in_features,\n",
+        "                module.out_features,\n",
+        "                bias=module.bias is not None,\n",
+        "                groupsize=meta[\"groupsize\"],\n",
+        "            )\n",
+        "        setattr(parent, child_name, replacement)\n",
+        "        replaced.append(path)\n",
+        "\n",
+        "    if failures:\n",
+        "        preview = \"\\n  - \".join(failures[:20])\n",
+        "        suffix = f\"\\n  ... and {len(failures) - 20} more\" if len(failures) > 20 else \"\"\n",
+        "        raise RuntimeError(\n",
+        "            f\"ConvRot layer mapping failed: {len(failures)} of {len(plan)} checkpoint layers were not replaced.\\n\"\n",
+        "            f\"  - {preview}{suffix}\\n\"\n",
+        "            \"No state_dict loading was attempted. Check the Diffusers checkpoint key conversion/model version.\"\n",
+        "        )\n",
+        "    if len(replaced) != len(plan):\n",
+        "        raise RuntimeError(f\"ConvRot replacement count mismatch: {len(replaced)} / {len(plan)}\")\n",
+        "    return replaced\n",
+        "\n",
+        "\n",
+        "def _materialize_leftover_meta(model: nn.Module, device, dtype) -> list[str]:\n",
+        "    touched = []\n",
+        "    for module_name, module in model.named_modules():\n",
+        "        for name, param in list(module._parameters.items()):\n",
+        "            if param is not None and param.is_meta:\n",
+        "                target_dtype = dtype if param.is_floating_point() else param.dtype\n",
+        "                module._parameters[name] = nn.Parameter(\n",
+        "                    torch.empty(param.shape, dtype=target_dtype, device=device),\n",
+        "                    requires_grad=param.requires_grad,\n",
+        "                )\n",
+        "                touched.append(f\"{module_name}.{name}\" if module_name else name)\n",
+        "        for name, buffer in list(module._buffers.items()):\n",
+        "            if buffer is not None and buffer.is_meta:\n",
+        "                target_dtype = dtype if buffer.is_floating_point() else buffer.dtype\n",
+        "                module._buffers[name] = torch.empty(buffer.shape, dtype=target_dtype, device=device)\n",
+        "                touched.append(f\"{module_name}.{name}\" if module_name else name)\n",
+        "    return touched\n",
+        "\n",
+        "\n",
+        "def load_convrot_into_meta_model(\n",
+        "    model: nn.Module,\n",
+        "    checkpoint: dict,\n",
+        "    *,\n",
+        "    device: str = \"cpu\",\n",
+        "    dtype: torch.dtype = torch.float16,\n",
+        "    strict: bool = False,\n",
+        "    verbose: bool = True,\n",
+        ") -> dict:\n",
+        "    \"\"\"Install every quantized Linear, remap keys, then assign checkpoint tensors.\"\"\"\n",
+        "    state_dict = dict(checkpoint)\n",
+        "    plan = detect_convrot_layers(state_dict)\n",
+        "    replaced = _install_quantized_layers(model, plan)\n",
+        "\n",
+        "    # The complete mapping is validated before any assign=True call.\n",
+        "    for base in plan:\n",
+        "        old_weight = f\"{base}.weight\"\n",
+        "        new_weight = f\"{base}.weight_int8\"\n",
+        "        if old_weight not in state_dict or f\"{base}.weight_scale\" not in state_dict:\n",
+        "            raise KeyError(f\"{base}: incomplete INT8 ConvRot payload\")\n",
+        "        state_dict[new_weight] = state_dict.pop(old_weight)\n",
+        "        state_dict.pop(f\"{base}.comfy_quant\", None)\n",
+        "        module = _resolve_module(model, base)\n",
+        "        if not isinstance(module, ConvRotInt8Linear):\n",
+        "            raise RuntimeError(f\"Internal error: {base} was not replaced by ConvRotInt8Linear\")\n",
+        "\n",
+        "    for key, value in list(state_dict.items()):\n",
+        "        if not isinstance(value, torch.Tensor):\n",
+        "            continue\n",
+        "        if key.endswith(\".weight_int8\"):\n",
+        "            state_dict[key] = value.to(device=device, dtype=torch.int8).contiguous()\n",
+        "        elif key.endswith(\".weight_scale\"):\n",
+        "            state_dict[key] = value.to(device=device, dtype=torch.float32).contiguous()\n",
+        "        elif value.is_floating_point():\n",
+        "            state_dict[key] = value.to(device=device, dtype=dtype)\n",
+        "        else:\n",
+        "            state_dict[key] = value.to(device=device)\n",
+        "\n",
+        "    result = model.load_state_dict(state_dict, strict=strict, assign=True)\n",
+        "    leftover = _materialize_leftover_meta(model, device, dtype)\n",
+        "    missing = list(getattr(result, \"missing_keys\", []) or [])\n",
+        "    unexpected = list(getattr(result, \"unexpected_keys\", []) or [])\n",
+        "    info = {\n",
+        "        \"int8\": len(replaced),\n",
+        "        \"replaced\": replaced,\n",
+        "        \"detected\": len(plan),\n",
+        "        \"missing_keys\": missing,\n",
+        "        \"unexpected_keys\": unexpected,\n",
+        "        \"meta_materialized\": leftover,\n",
+        "    }\n",
+        "    if verbose:\n",
+        "        print(\n",
+        "            f\"[NoctQ ConvRot] replaced={len(replaced)} INT8 layers; \"\n",
+        "            f\"missing={len(missing)}, unexpected={len(unexpected)}, meta_left={len(leftover)}\",\n",
+        "            file=sys.stderr,\n",
+        "        )\n",
+        "    return info\n"
+      ],
+      "id": "z5UMghnf6GIR"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 12,
+      "id": "2K2xlFAMzb-E",
+      "metadata": {
+        "id": "2K2xlFAMzb-E",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "df2216fa-7232-4206-d0b3-ee707db09ed8"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "SymPy: 1.14.0\n",
+            "SymPy core: /usr/local/lib/python3.13/dist-packages/sympy/core/__init__.py\n",
+            "SymPy logic: /usr/local/lib/python3.13/dist-packages/sympy/logic/boolalg.py\n"
+          ]
+        }
+      ],
+      "source": [
+        "import importlib\n",
+        "import sympy\n",
+        "\n",
+        "# Явно загружаем подмодули, которые использует PyTorch 2.14.\n",
+        "_SYMPY_MODULES = (\n",
+        "    \"sympy.core\",\n",
+        "    \"sympy.core.symbol\",\n",
+        "    \"sympy.logic\",\n",
+        "    \"sympy.logic.boolalg\",\n",
+        ")\n",
+        "\n",
+        "for _module_name in _SYMPY_MODULES:\n",
+        "    _module = importlib.import_module(_module_name)\n",
+        "\n",
+        "    _parent_name, _, _child_name = _module_name.rpartition(\".\")\n",
+        "    if _parent_name:\n",
+        "        _parent = importlib.import_module(_parent_name)\n",
+        "        setattr(_parent, _child_name, _module)\n",
+        "\n",
+        "assert hasattr(sympy, \"core\")\n",
+        "assert hasattr(sympy.core, \"symbol\")\n",
+        "assert hasattr(sympy, \"logic\")\n",
+        "assert hasattr(sympy.logic, \"boolalg\")\n",
+        "\n",
+        "if ANXIETY_MODE:\n",
+        "    print(\"SymPy:\", sympy.__version__)\n",
+        "    print(\"SymPy core:\", sympy.core.__file__)\n",
+        "    print(\"SymPy logic:\", sympy.logic.boolalg.__file__)"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "Z_1Rqr3cQ6JR",
+      "metadata": {
+        "id": "Z_1Rqr3cQ6JR"
+      },
+      "source": [
+        "## Функции процесса"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "id": "f1rZYxAkmesu",
+      "metadata": {
+        "id": "f1rZYxAkmesu"
+      },
+      "source": [
+        "### Общие функции"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 13,
+      "id": "_e99Y3KzQ6JS",
+      "metadata": {
+        "id": "_e99Y3KzQ6JS"
+      },
+      "outputs": [],
+      "source": [
+        "import re\n",
+        "import hashlib\n",
+        "import shutil\n",
+        "import time\n",
+        "from pathlib import Path\n",
+        "from PIL import Image, ImageOps, ImageDraw\n",
+        "\n",
+        "VIEW_NAMES = (\"front\", \"left\", \"back\", \"right\")\n",
+        "VIEW_PATHS = {name: VIEWS_DIR / f\"{name}.png\" for name in VIEW_NAMES}\n",
+        "\n",
+        "def log(message):\n",
+        "    if ANXIETY_MODE:\n",
+        "        print(message)\n",
+        "\n",
+        "def debug(message):\n",
+        "    if ANXIETY_MODE:\n",
+        "        print(f\"[diagnostic] {message}\")\n",
+        "\n",
+        "def timed_stage(name, function, *args, **kwargs):\n",
+        "    started = time.perf_counter()\n",
+        "    log(f\"▶ {name}\")\n",
+        "    try:\n",
+        "        result = function(*args, **kwargs)\n",
+        "    except Exception:\n",
+        "        log(f\"✖ {name}: ошибка\")\n",
+        "        if ANXIETY_MODE:\n",
+        "            raise\n",
+        "        raise\n",
+        "    elapsed = time.perf_counter() - started\n",
+        "    log(f\"✓ {name}: {elapsed:.1f} сек.\")\n",
+        "    return result\n",
+        "\n",
+        "def image_is_valid(path):\n",
+        "    path = Path(path)\n",
+        "    if not path.is_file() or path.stat().st_size == 0:\n",
+        "        return False\n",
+        "    try:\n",
+        "        with Image.open(path) as image:\n",
+        "            image.verify()\n",
+        "        return True\n",
+        "    except Exception:\n",
+        "        return False\n",
+        "\n",
+        "def load_rgba(path):\n",
+        "    with Image.open(path) as image:\n",
+        "        return image.convert(\"RGBA\")\n",
+        "\n",
+        "# Front replacement backs up the complete Front/views set.\n",
+        "# Independent side-view replacement archives only the corresponding PNG.\n",
+        "_VIEW_SET_REPLACEMENT_ACTIVE = False\n",
+        "_VIEW_SET_PENDING = set()\n",
+        "\n",
+        "\n",
+        "def _backup_existing_view_set():\n",
+        "    \"\"\"Move the previous Front + all views into one timestamped backup folder.\"\"\"\n",
+        "    existing = (\n",
+        "        ASSET_DIR / \"front.png\",\n",
+        "        VIEWS_DIR,\n",
+        "    )\n",
+        "    present = [path for path in existing if path.exists()]\n",
+        "    if not present:\n",
+        "        return None\n",
+        "\n",
+        "    backup_set = BACKUP_DIR / f\"view_set_{time.time_ns()}\"\n",
+        "    backup_set.mkdir(parents=True, exist_ok=False)\n",
+        "\n",
+        "    moved = []\n",
+        "    try:\n",
+        "        for path in present:\n",
+        "            target = backup_set / path.name\n",
+        "            shutil.move(str(path), str(target))\n",
+        "            moved.append((target, path))\n",
+        "    except Exception:\n",
+        "        # Roll back a partial move so the previous set remains usable.\n",
