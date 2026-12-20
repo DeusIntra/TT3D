@@ -1,12 +1,19 @@
-# Text-to-3D project sources
+# Text-to-3D project
 
-Source materials collected from the ChatGPT project.
+Google Colab notebook for a standalone Python text-to-3D pipeline targeting Tesla T4.
 
-## Files
-- `sources/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview_api.json` — original JSON API workflow source.
-- `sources/Text_to_3D_v8.0_TZ.md` — technical specification.
-- `sources/Text_to_3D_v8.0_Documentation.md` — project documentation.
-- `sources/ComfyUI_Text_to_3D_v7.6.ipynb.txt` — text extraction of notebook content.
-- `sources/Text_to_3D_v8_4_Pixal3D_T4.ipynb.txt` — text extraction of notebook content.
+## Sources
 
-**Notebook note:** the GitHub connector available in this session supports UTF-8 text file creation, but not raw binary notebook upload. The two notebook entries above are readable text extractions, not executable `.ipynb` files. The original notebook files remain available in the source attachments.
+- `sources/Text_to_3D_v8_4_Pixal3D_T4.ipynb` — current v8.4 notebook.
+- `sources/ComfyUI_Text_to_3D_v7.6.ipynb` — unchanged reference notebook.
+- `sources/Text_to_3D_v8.0_TZ.md` — current technical specification and implementation status.
+- `sources/Text_to_3D_v8.0_Documentation.md` — usage and architecture documentation.
+- `sources/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview_api.json` — original turnaround workflow reference.
+
+The v8.4 runtime is standalone Python. It does not use a ComfyUI server, API, CLI, workflow runner, or custom nodes. `comfy-kitchen` is used only for the NoctQ INT8 linear kernel. Generated images and 3D artifacts are stored in Google Drive, not in this repository.
+
+## Current status
+
+- Stage 1: implemented.
+- Stage 2: Pixal3D sampling completes; decoder upsampling still has an unresolved empty-sparse-coordinate failure.
+- Stage 3: UniRig adapter is experimental and requires a separately prepared Python 3.11 environment.
