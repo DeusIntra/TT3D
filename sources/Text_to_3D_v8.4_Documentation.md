@@ -1,8 +1,8 @@
-# Text-to-3D v8.4 — документация
+# Text-to-3D v8.5 — документация
 
 ## Назначение
 
-v8.4 — Colab-блокнот с самостоятельным Python pipeline для генерации четырёх видов персонажа, реконструкции через официальный Pixal3D Multi-View API и последующего rigging через UniRig.
+v8.5 — Colab-блокнот с самостоятельным Python pipeline для генерации четырёх видов персонажа, реконструкции через официальный Pixal3D Multi-View API и последующего rigging через UniRig.
 
 Рабочая среда — Google Colab с GPU Tesla T4. v7.6 остаётся неизменённым эталоном.
 
@@ -26,7 +26,7 @@ v8.4 — Colab-блокнот с самостоятельным Python pipeline 
 - `RUN_MODE="full"` — выполнить Front, затем три независимых views; выполнить Pixal3D, если `STOP_AFTER` не раньше `reconstruction`.
 - `RUN_MODE="images"` — выполнить только этап изображений. `STOP_AFTER="normalization"` ограничивает запуск Front; `STOP_AFTER="views"` выполняет все четыре вида. Значения `reconstruction` и `rigging` также означают завершение после views, поскольку images-режим не запускает Pixal3D.
 - `RUN_MODE="reconstruct"` — пропустить генерацию и запустить Pixal3D по уже подготовленным четырём views. Это прямой режим; как и в v7.6, он запускает реконструкцию независимо от значения `STOP_AFTER`.
-- `RUN_MODE="rig"` — отдельный режим rigging без генерации изображений и реконструкции. В v8.4 сам этап UniRig пока отложен и не запускается.
+- `RUN_MODE="rig"` — отдельный режим rigging без генерации изображений и реконструкции. В v8.5 сам этап UniRig пока отложен и не запускается.
 
 Порядок точек остановки: `normalization → views → reconstruction → rigging`. Для `full` и `images` `STOP_AFTER` задаёт верхнюю границу выполняемых этапов.
 
