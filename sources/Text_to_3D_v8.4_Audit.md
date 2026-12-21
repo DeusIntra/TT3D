@@ -1,8 +1,8 @@
-# Аудит и план работ Text-to-3D v8.4
+# Аудит и план работ Text-to-3D v8.5
 
 Дата обновления: 2026-12-21  
-Ветка: `audit/v8.4-notebook-review`  
-Объект: `sources/Text_to_3D_v8_4_Pixal3D_T4.ipynb`
+Ветка: `audit/v8.5-notebook-review`  
+Объект: `sources/Text_to_3D_v8_5_Pixal3D_T4.ipynb`
 
 ## Текущая цель
 
@@ -42,13 +42,13 @@
 
 ### Управление `RUN_MODE` / `STOP_AFTER`
 
-Проверен исходный блокнот v7.6 на `main`. В нём используются режимы `full`, `images`, `reconstruct`, `rig`; точки остановки — `normalization`, `views`, `reconstruction`, `rigging`. Реализована та же модель в v8.4:
+Проверен исходный блокнот v7.6 на `main`. В нём используются режимы `full`, `images`, `reconstruct`, `rig`; точки остановки — `normalization`, `views`, `reconstruction`, `rigging`. Реализована та же модель в v8.5:
 - Front запускается только для `full/images` и разрешённой точки остановки;
 - Left/Back/Right запускаются только если `STOP_AFTER` не раньше `views`;
 - `full` запускает Pixal3D, если точка остановки не раньше `reconstruction`;
 - `images` заканчивается после изображений;
 - `reconstruct` — прямой режим Pixal3D по готовым views, независимо от `STOP_AFTER`;
-- `rig` не запускает предыдущие этапы; сам UniRig в v8.4 остаётся отложенным.
+- `rig` не запускает предыдущие этапы; сам UniRig в v8.5 остаётся отложенным.
 
 В v7.6 `standard` относится к `NORMALIZATION_MODE`, а не к `RUN_MODE`. Такое разделение сохранено; семантика standard/reuse учтена в этой же задаче.
 
