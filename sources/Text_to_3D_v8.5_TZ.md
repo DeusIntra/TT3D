@@ -1,0 +1,146 @@
+# Техническое задание — Text-to-3D v8.5
+
+## 1. Цель
+
+Развивать существующий Colab-блокнот v8.5 как прозрачный standalone Python pipeline:
+1. получение Front и трёх независимых ракурсов;
+2. удаление фона и подготовка канонических RGBA;
+3. реконструкция через официальный Pixal3D Multi-View Python API;
+4. последующий rigging через UniRig.
+
+v7.6 остаётся неизменённым reference. Основная разработка ведётся в существующем файле v8.5.
+
+## 2. Ограничения
+
+- Google Colab с CUDA GPU; целевая конфигурация — Tesla T4 (SM75, 16 GB).
+- В runtime отсутствуют ComfyUI server/API/CLI, workflow runner и custom nodes.
+- `comfy-kitchen` используется только как INT8 Linear backend NoctQ.
+- Не менять sampling, precision, resolution и quality parameters без подтверждения по логам.
+- Не менять PyTorch/CUDA в установке Pixal3D.
+- Не использовать FlashAttention 2 на T4.
+- Не считать статическую проверку доказательством успешного GPU-инференса.
+- Не заявлять ускорение без сопоставимых замеров.
+
+## 3. Пользовательские настройки
+
+В пользовательской панели ровно четыре управляющие переменные:
+- `NORMALIZATION_MODE` — `standard` или `skip`.
+- `RUN_MODE` — `full`, `images`, `reconstruct` или `rig`.
+- `STOP_AFTER` — `normalization`, `views`, `reconstruction` или `rigging`.
+- `REPLACE_EXISTING` — безопасное использование/замена существующих результатов.
+
+Имя персонажа, `CHARACTER_PROMPT` и `POSE_PROMPT` — содержимое проекта, а не дополнительные режимы. `POSE_PROMPT` описывает будущую позу модели; turnaround использует стандартную A-pose.
+
+## Управление запуском (поведение v7.6)
+
+Сохранена модель управления из v7.6:
+
+- `RUN_MODE="full"` — выполнить Front, затем три независимых views; выполнить Pixal3D, если `STOP_AFTER` не раньше `reconstruction`.
+- `RUN_MODE="images"` — выполнить только этап изображений. `STOP_AFTER="normalization"` ограничивает запуск Front; `STOP_AFTER="views"` выполняет все четыре вида. Значения `reconstruction` и `rigging` также означают завершение после views, поскольку images-режим не запускает Pixal3D.
+- `RUN_MODE="reconstruct"` — пропустить генерацию и запустить Pixal3D по уже подготовленным четырём views. Это прямой режим; как и в v7.6, он запускает реконструкцию независимо от значения `STOP_AFTER`.
+- `RUN_MODE="rig"` — отдельный режим rigging без генерации изображений и реконструкции. В v8.5 сам этап UniRig пока отложен и не запускается.
+
+Порядок точек остановки: `normalization → views → reconstruction → rigging`. Для `full` и `images` `STOP_AFTER` задаёт верхнюю границу выполняемых этапов.
+
+**Важно о standard:** в v7.6 `standard` — значение `NORMALIZATION_MODE`, а не `RUN_MODE`. Этот контракт сохранён: `standard` получает исходный Front выбранным backend, создавая его при отсутствии валидного файла или при `REPLACE_EXISTING=True`; иначе использует существующий Front. `skip` использует существующий `front.png` как источник. Поведение standard включено в текущую реализацию управления запуском.
+
+Все четыре пользовательские настройки остаются прежними: `NORMALIZATION_MODE`, `RUN_MODE`, `STOP_AFTER`, `REPLACE_EXISTING`.
+
+## 4. Этап 1 — изображения
+
+Основной backend — NoctQ V4; Qwen Image 2.1 — альтернативный backend. Front получается выбранным режимом нормализации. Left, Back и Right генерируются независимо от одного и того же Front.
+
+BiRefNet удаляет фон. Затем выполняются crop, RGBA conversion и проверки:
+- PNG открывается после сохранения;
+- alpha не пустой и не полностью прозрачный;
+- персонаж видим, фон прозрачен;
+- маска имеет правильную полярность;
+- bbox находится в кадре;
+- размеры и кадрирование согласованы.
+
+Канонические результаты: `front.png`, `views/front.png`, `views/left.png`, `views/back.png`, `views/right.png`.
+
+Индивидуальный запуск каждого дополнительного вида сохраняется. Замена Front архивирует предыдущий набор зависимых views; независимая замена бокового вида архивирует только соответствующий PNG.
+
+## 5. Этап 2 — Pixal3D
+
+Используется официальный `TencentARC/Pixal3D` multi-view Python API. Четыре RGBA-изображения подаются с согласованными camera transforms в порядке Front, Left, Back, Right.
+
+### T4 backend
+
+- PyTorch/CUDA задаются отдельной ячейкой.
+- CuMesh, O-Voxel и DRTK устанавливаются совместимыми wheels.
+- FlexGEMM берётся из `dev/all_triton`; `FLEX_GEMM_BUILD_CUDA=0`, `FLEX_GEMM_USE_AUTOTUNE_RUNTIME=0`.
+- NATTEN использует Flex-FNA без сборки CUDA-библиотеки.
+- Отсутствующий sparse `grid_sample_3d` предоставляется chunked PyTorch fallback без dense voxel volume.
+- Чекпойнты загружаются лениво.
+- T4 compatibility: FP32 residual в shape-flow block, dtype bridge для Linear, FP32 affine параметры LayerNorm32.
+- Веса загружаются после smoke tests backend.
+
+### Текущая ошибка
+
+Предоставленные логи подтверждают завершение sparse-structure sampling (12/12) и shape-SLat sampling (20/20). Сбой происходит позднее, при decoder upsample: sparse tensor с нулевым числом координат попадает в sparse convolution, где вычисление максимума по пустому набору вызывает `IndexError`.
+
+Следующая задача — определить источник пустых координат на входе/выходе `SparseChannel2Spatial` и в subdivision features. Для этого в notebook оставлена одна целевая диагностика перед Stage 2. Диагностики Block24 удалены, поскольку sampler проходит; установочные и post-run memory diagnostics удалены, поскольку этапы окружения уже пройдены.
+
+Sampling parameters, precision, resolution, camera transforms и mesh/texture settings сохраняются до появления доказательной причины для изменения.
+
+GLB публикуется только после проверки magic header, размера, открываемости, наличия геометрии и конечных координат вершин.
+
+## 6. Этап 3 — UniRig
+
+Адаптер использует официальные inference scripts UniRig для skeleton, skinning и merge. Требуется отдельное Python 3.11 окружение. Автоматическая установка этого окружения и полная интеграция Stage 3 пока не реализованы. Статус — экспериментальный.
+
+Каждый этап проверяет созданный файл, его размер и открываемость; exit code shell-процесса недостаточен. Проверка commit должна возвращать фактический HEAD после checkout.
+
+## 7. Файлы и замена
+
+Google Drive:
+
+```text
+Text_to_3D/<CHARACTER_NAME>/
+  prompts/character.txt
+  prompts/pose.txt
+  front.png
+  front.orig.png
+  views/front.png
+  views/left.png
+  views/back.png
+  views/right.png
+  3d/<CHARACTER_NAME>.glb
+  3d/<CHARACTER_NAME>_rigged.glb
+  backups/
+```
+
+Временные файлы, кэши, установочные отчёты и промежуточные FBX хранятся в `/content`.
+
+`REPLACE_EXISTING=False`: использовать валидные существующие артефакты.
+`REPLACE_EXISTING=True`: создать и проверить новый файл, архивировать старый, опубликовать новый. `front.orig.png` сохраняется.
+
+## 8. Диагностика
+
+Обычный вывод содержит начало/завершение этапа, длительность, предупреждения и ошибки. Подробная диагностика добавляется только для текущей непроходящей операции и удаляется после подтверждения исправления.
+
+Ошибки не подавляются; пустой результат не считается успешным. Постоянные GPU/RAM scans и диагностика уже пройденных участков в рабочем блокноте отсутствуют.
+
+## 9. Критерии готовности
+
+- [ ] v7.6 не изменён.
+- [ ] Нет ComfyUI runtime/API/CLI/workflow runner/custom nodes.
+- [ ] В пользовательских настройках ровно четыре управляющие переменные.
+- [ ] Front и три независимых view создаются и проходят RGBA validation.
+- [ ] Повторный запуск и безопасная замена работают.
+- [ ] Pixal3D backend проходит CUDA smoke tests на T4.
+- [ ] Decoder upsample завершается без пустого sparse tensor.
+- [ ] GLB экспортируется и проходит проверку.
+- [ ] UniRig получает отдельное Python 3.11 окружение; skeleton/skin/merge проходят, rigged GLB валидируется.
+- [ ] Статусы и производительность описаны по фактическим логам.
+
+## 10. Статусы
+
+- **Проверено** — реально запускалось на указанной конфигурации и завершилось успешно.
+- **Реализовано, не проверено** — код есть, успешный runtime не подтверждён.
+- **Экспериментально** — адаптер есть, но этап не интегрирован полностью.
+- **Запланировано** — реализации нет.
+
+Текущий статус: Stage 1 реализован; Stage 2 sampling проходит, decoder upsample остаётся незавершённым; Stage 3 экспериментальный. Полный pipeline не считается проверенным.
