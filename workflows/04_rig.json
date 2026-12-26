@@ -1,54 +1,62 @@
 {
   "1": {
-    "class_type": "UniRigLoadMesh",
+    "class_type": "Load3DAdvanced",
     "inputs": {
-      "source_folder": "input",
-      "file_path": "__INPUT_MESH__"
+      "model_file": "__INPUT_MESH__",
+      "viewport_state": {},
+      "width": 1024,
+      "height": 1024
     },
     "_meta": {
-      "title": "UniRig · Load mesh"
+      "title": "Load 3D Mesh"
     }
   },
   "2": {
-    "class_type": "UniRigLoadModel",
+    "class_type": "SkinTokensModelLoader",
     "inputs": {
-      "precision": "fp16",
-      "attn_backend": "sdpa"
+      "model_name": "skintokens_int8_convrot.safetensors"
     },
     "_meta": {
-      "title": "UniRig · Load model"
+      "title": "Load SkinTokens Model"
     }
   },
   "3": {
-    "class_type": "UniRigAutoRig",
+    "class_type": "SkinTokensGenerator",
     "inputs": {
-      "trimesh": [
-        "1",
-        0
-      ],
       "model": [
         "2",
         0
       ],
-      "skeleton_template": "mixamo",
-      "fbx_name": "__OUTPUT_NAME__",
-      "target_face_count": 50000,
-      "debug": false
+      "model_3d": [
+        "1",
+        0
+      ],
+      "seed": "__SEED__",
+      "num_beams": 10,
+      "top_k": 5,
+      "top_p": 0.95,
+      "temperature": 1,
+      "repetition_penalty": 2,
+      "use_skeleton": false,
+      "bone_names": "mixamo",
+      "postprocess": false,
+      "skeleton_style": "articulation"
     },
     "_meta": {
-      "title": "UniRig · Auto rig"
+      "title": "SkinTokens Rig Generator"
     }
   },
   "4": {
-    "class_type": "UniRigPreviewRiggedMesh",
+    "class_type": "SaveGLB",
     "inputs": {
-      "fbx_output_path": [
+      "mesh": [
         "3",
         0
-      ]
+      ],
+      "filename_prefix": "__OUTPUT_PREFIX__"
     },
     "_meta": {
-      "title": "UniRig · Rigged output"
+      "title": "Save Rigged GLB"
     }
   }
 }
