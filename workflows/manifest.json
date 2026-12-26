@@ -146,40 +146,47 @@
       }
     },
     "04_rig.json": {
-      "status": "schema-derived from ComfyUI-UniRig example; runtime validation pending",
-      "action": "Rig reconstructed mesh",
+      "status": "source-derived from native ComfyUI-SkinTokens API schema; runtime validation pending",
+      "action": "Rig reconstructed GLB and save a rigged GLB",
       "inputs": {
         "input_mesh": {
           "node": "1",
-          "input": "file_path",
+          "input": "model_file",
           "placeholder": "__INPUT_MESH__"
         },
-        "output_name": {
+        "seed": {
           "node": "3",
-          "input": "fbx_name",
-          "placeholder": "__OUTPUT_NAME__"
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "4",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
         }
       },
       "output": {
         "node": "4",
-        "format": "FBX with skeleton and skinning"
+        "format": "GLB"
       },
       "required_nodes": [
-        "PozzettiAndrea/ComfyUI-UniRig"
+        "Load3DAdvanced",
+        "SkinTokensModelLoader",
+        "SkinTokensGenerator",
+        "SaveGLB"
       ],
       "compatibility": {
-        "repository": "https://github.com/PozzettiAndrea/ComfyUI-UniRig",
-        "commit": "69ee59dc459d2da7cb0291930c1f944886c31d7c",
-        "precision": "fp16",
-        "attention": "sdpa",
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
         "runtime_tested": false,
         "required_custom_nodes": [
-          "PozzettiAndrea/ComfyUI-UniRig"
-        ]
+          "Aero-Ex/ComfyUI-SkinTokens"
+        ],
+        "custom_node_commit": "c02e93548cc39fd09e5156e551d171b62e9c225f",
+        "model_repo": "Aero-Ex/ComfyUI-SkinToken",
+        "model_file": "checkpoints/skintokens_int8_convrot.safetensors"
       },
-      "notes": "This node pack's supplied example produces FBX. A verified rigged-GLB export path is still required."
+      "notes": "Native ComfyUI port. Outputs rigged GLB directly; preserves materials, textures and glTF hierarchy. Does not require Blender, flash-attn, transformers or diffusers."
     }
   }
 }
