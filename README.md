@@ -1,19 +1,39 @@
 # Text-to-3D project
 
-Google Colab notebook for a standalone Python text-to-3D pipeline targeting Tesla T4.
+Google Colab notebook for a ComfyUI-based text-to-3D pipeline targeting Tesla T4.
+
+## Development direction
+
+The active development branch is `feature/comfyui-atomic-workflows`.
+
+- **v7.6** is the known-working implementation reference for ComfyUI installation, CLI/API execution, output handling, and stage behavior.
+- **v8.x layout** is the UI/organization reference: prompt and user settings at the top, grouped service functions in collapsible cells, and stage launch cells at the bottom.
+- The standalone Python experiments in v8.5/v9.0 are historical references only. Their unfinished reconstruction and rigging paths are not treated as working implementations.
+
+## Planned architecture
+
+The notebook controls ComfyUI; all generation, image preparation, 3D reconstruction, and rigging are intended to execute as separate ComfyUI workflows.
+
+```text
+workflows/
+  01_front.json
+  02_views.json
+  03_reconstruction.json
+  04_rig.json
+```
+
+Each workflow represents one user-level action. The notebook loads the committed API workflow as-is and supplies only documented inputs (for example prompt, source image, seed, and output prefix). It does not construct or rewrite workflow graphs at runtime.
+
+Workflow synchronization uses Git and file hashes: unchanged local workflow files are reused; changed files are replaced; deleted repository files are removed from the local workflow copy.
 
 ## Sources
 
-- `sources/Text_to_3D_v8_5_Pixal3D_T4.ipynb` — current v8.5 notebook.
-- `sources/ComfyUI_Text_to_3D_v7.6.ipynb` — unchanged reference notebook.
-- `sources/Text_to_3D_v8.5_TZ.md` — current technical specification and implementation status.
-- `sources/Text_to_3D_v8.5_Documentation.md` — usage and architecture documentation.
-- `sources/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview_api.json` — original turnaround workflow reference.
+- `sources/ComfyUI_Text_to_3D_v7.6.ipynb` — known-working ComfyUI reference.
+- `sources/Text_to_3D_v9_0_Hunyuan3D_T4.ipynb` — recent notebook layout and prompt/settings presentation reference; its standalone Hunyuan3D path is not the active execution architecture.
+- `sources/Text_to_3D_v8.5_TZ.md` — updated technical requirements.
+- `sources/Text_to_3D_v8.5_Documentation.md` — updated user and architecture documentation.
+- `ROADMAP.md` — implementation stages and acceptance criteria.
 
-The v8.5 runtime is standalone Python. It does not use a ComfyUI server, API, CLI, workflow runner, or custom nodes. `comfy-kitchen` is used only for the NoctQ INT8 linear kernel. Generated images and 3D artifacts are stored in Google Drive, not in this repository.
+## Status
 
-## Current status
-
-- Stage 1: implemented.
-- Stage 2: Pixal3D sampling completes; decoder upsampling still has an unresolved empty-sparse-coordinate failure.
-- Stage 3: UniRig adapter is experimental and requires a separately prepared Python 3.11 environment.
+The branch begins with requirements and architecture migration. Atomic workflow extraction and notebook refactoring are in progress. No new end-to-end success is claimed until each workflow has been run and its outputs validated on the target Colab/T4 runtime.
