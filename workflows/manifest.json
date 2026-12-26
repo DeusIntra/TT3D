@@ -130,9 +130,10 @@
         }
       },
       "output": {
-        "format": "GLB/3D file; final extension must be verified"
+        "node": "701",
+        "format": "GLB"
       },
-      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded from this graph.",
+      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded. MeshToFile3D serializes the final mesh as GLB before Save3DAdvanced writes it.",
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
