@@ -37,4 +37,4 @@ Workflow synchronization uses Git and file hashes: unchanged local workflow file
 
 ## Status
 
-Requirements and architecture migration are committed. Initial Front, Views, Reconstruction, and Rig API workflow drafts plus the v9.1 notebook have been created. Runtime validation is still pending; the current Rig workflow exports FBX, and a rigged-GLB export path remains unresolved.
+Requirements and architecture migration are committed. Initial Front, Views, Reconstruction, and Rig API workflow drafts plus the v9.1 notebook have been created. Runtime validation is still pending. The Rig workflow now uses native ComfyUI-SkinTokens and is designed to output rigged GLB directly.
