@@ -25,7 +25,9 @@
       },
       "output": {
         "node": "403",
-        "format": "PNG"
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
       },
       "required_nodes": [
         "Qwen Image 2.1",
@@ -73,7 +75,9 @@
       },
       "output": {
         "node": "344",
-        "format": "PNG"
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
       },
       "required_nodes": [
         "Qwen Image 2.1",
@@ -82,7 +86,7 @@
         "ImageCropToMask",
         "SaveImageAdvanced"
       ],
-      "notes": "Uses one 1024x1024 latent per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook.",
+      "notes": "One 1024x1024 RGB composite per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook.",
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
