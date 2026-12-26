@@ -19,10 +19,10 @@
 ## Этап 1. Инвентаризация v7.6 и workflow
 
 - [ ] Составить карту работающих функций v7.6: установка ComfyUI, CLI/API, запуск сервера, ожидание, получение outputs, storage, backup и validation.
-- [ ] Установить точный исходный workflow и обязательные custom nodes.
-- [ ] Определить графы Front, Views, Reconstruction и Rig по зависимостям узлов.
-- [ ] Проверить какие операции v7.6 действительно выполняет в ComfyUI, а какие остаются внешними.
-- [ ] Зафиксировать входы и выходы каждого workflow.
+- [x] Установить исходный PixelArtistry workflow и определить custom nodes для каждого этапа.
+- [x] Выделить статические графы Front, Views, Reconstruction и Rig по зависимостям узлов.
+- [x] Проверить границу: генерация изображений и реконструкция — ComfyUI; прежний Python UniRig заменён на ComfyUI-SkinTokens.
+- [x] Зафиксировать inputs, outputs и compatibility metadata в `workflows/manifest.json`.
 
 ## Этап 2. Создать атомарные workflow
 
