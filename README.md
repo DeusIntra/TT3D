@@ -29,6 +29,7 @@ Workflow synchronization uses Git and file hashes: unchanged local workflow file
 ## Sources
 
 - `sources/ComfyUI_Text_to_3D_v7.6.ipynb` — known-working ComfyUI reference.
+- `sources/ComfyUI_Text_to_3D_v9_1.ipynb` — new atomic-workflow notebook draft; runtime validation pending.
 - `sources/Text_to_3D_v9_0_Hunyuan3D_T4.ipynb` — recent notebook layout and prompt/settings presentation reference; its standalone Hunyuan3D path is not the active execution architecture.
 - `sources/Text_to_3D_v8.5_TZ.md` — updated technical requirements.
 - `sources/Text_to_3D_v8.5_Documentation.md` — updated user and architecture documentation.
@@ -36,4 +37,4 @@ Workflow synchronization uses Git and file hashes: unchanged local workflow file
 
 ## Status
 
-The branch begins with requirements and architecture migration. Atomic workflow extraction and notebook refactoring are in progress. No new end-to-end success is claimed until each workflow has been run and its outputs validated on the target Colab/T4 runtime.
+Requirements and architecture migration are committed. Initial Front, Views, Reconstruction, and Rig API workflow drafts plus the v9.1 notebook have been created. Runtime validation is still pending; the current Rig workflow exports FBX, and a rigged-GLB export path remains unresolved.
