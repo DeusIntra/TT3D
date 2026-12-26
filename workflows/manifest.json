@@ -74,18 +74,39 @@
       "notes": "Uses one 1024x1024 latent per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook."
     },
     "03_reconstruction.json": {
-      "status": "not yet committed",
+      "status": "source-derived and decoupled; runtime validation pending",
       "action": "Reconstruct 3D from four canonical view images",
       "inputs": {
-        "front_image": "LoadImage",
-        "left_image": "LoadImage",
-        "back_image": "LoadImage",
-        "right_image": "LoadImage"
+        "front_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__FRONT_IMAGE__"
+        },
+        "left_image": {
+          "node": "803",
+          "input": "image",
+          "placeholder": "__LEFT_IMAGE__"
+        },
+        "back_image": {
+          "node": "804",
+          "input": "image",
+          "placeholder": "__BACK_IMAGE__"
+        },
+        "right_image": {
+          "node": "805",
+          "input": "image",
+          "placeholder": "__RIGHT_IMAGE__"
+        },
+        "output_prefix": {
+          "node": "701",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
       },
       "output": {
         "format": "GLB/3D file; final extension must be verified"
       },
-      "notes": "Must be extracted from the complete source graph and decoupled from generation branches before committing."
+      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded from this graph."
     },
     "04_rig.json": {
       "status": "schema-derived from ComfyUI-UniRig example; runtime validation pending",
