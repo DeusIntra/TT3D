@@ -26,9 +26,9 @@
 
 ## Этап 2. Создать атомарные workflow
 
-- [ ] `workflows/01_front.json` — Front.
+- [x] `workflows/01_front.json` — Front (draft).
 - [ ] `workflows/02_views.json` — один view за запуск, Front как вход.
-- [ ] `workflows/03_reconstruction.json` — reconstruction.
+- [x] `workflows/03_reconstruction.json` — four independent LoadImage inputs (draft).
 - [x] `workflows/04_rig.json` — UniRig API graph (draft; FBX output).
 - [ ] Найти/реализовать ComfyUI-этап экспорта rigged FBX в GLB с сохранением skeleton и skinning.
 - [x] Создать manifest с объявленными inputs, outputs и compatibility metadata.
