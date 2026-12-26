@@ -31,7 +31,7 @@
 - [ ] `workflows/03_reconstruction.json` — reconstruction.
 - [x] `workflows/04_rig.json` — UniRig API graph (draft; FBX output).
 - [ ] Найти/реализовать ComfyUI-этап экспорта rigged FBX в GLB с сохранением skeleton и skinning.
-- [ ] Для каждого workflow создать manifest совместимости, inputs и outputs.
+- [x] Создать manifest с объявленными inputs, outputs и compatibility metadata.
 - [ ] Проверить API-format JSON и классы узлов через ComfyUI.
 - [ ] Провести runtime-тест каждого workflow отдельно.
 
