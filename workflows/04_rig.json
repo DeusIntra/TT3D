@@ -1,0 +1,54 @@
+{
+  "1": {
+    "class_type": "UniRigLoadMesh",
+    "inputs": {
+      "source_folder": "input",
+      "file_path": "__INPUT_MESH__"
+    },
+    "_meta": {
+      "title": "UniRig · Load mesh"
+    }
+  },
+  "2": {
+    "class_type": "UniRigLoadModel",
+    "inputs": {
+      "precision": "fp16",
+      "attn_backend": "sdpa"
+    },
+    "_meta": {
+      "title": "UniRig · Load model"
+    }
+  },
+  "3": {
+    "class_type": "UniRigAutoRig",
+    "inputs": {
+      "trimesh": [
+        "1",
+        0
+      ],
+      "model": [
+        "2",
+        0
+      ],
+      "skeleton_template": "mixamo",
+      "fbx_name": "__OUTPUT_NAME__",
+      "target_face_count": 50000,
+      "debug": false
+    },
+    "_meta": {
+      "title": "UniRig · Auto rig"
+    }
+  },
+  "4": {
+    "class_type": "UniRigPreviewRiggedMesh",
+    "inputs": {
+      "fbx_output_path": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "UniRig · Rigged output"
+    }
+  }
+}
