@@ -6,10 +6,10 @@ All committed workflow files use ComfyUI API prompt JSON. The notebook loads the
 |---|---|---|
 | `01_front.json` | Generate normalized Front | Draft created; runtime test pending |
 | `02_views.json` | Generate one selected view | Draft created; runtime test pending |
-| `03_reconstruction.json` | Reconstruct 3D from four images | Extraction in progress |
+| `03_reconstruction.json` | Reconstruct 3D from four images | Draft created; runtime test pending |
 | `04_rig.json` | Rig reconstructed mesh | Draft created; runtime test pending |
 
-The Views workflow is reused for Left, Back, and Right; the notebook supplies the source Front, view-specific prompt, seed, and output prefix. The reconstruction graph will consume four saved images through four LoadImage nodes, without executing image generation again.
+The Views workflow is reused for Left, Back, and Right; the notebook supplies the source Front, view-specific prompt, seed, and output prefix. The reconstruction graph consumes four saved images through four LoadImage nodes, without executing image generation again.
 
 ## Compatibility
 
