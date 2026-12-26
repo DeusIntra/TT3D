@@ -29,8 +29,7 @@
 - [x] `workflows/01_front.json` — Front (draft).
 - [x] `workflows/02_views.json` — один view за запуск, Front как вход (draft).
 - [x] `workflows/03_reconstruction.json` — four independent LoadImage inputs (draft).
-- [x] `workflows/04_rig.json` — UniRig API graph (draft; FBX output).
-- [ ] Найти/реализовать ComfyUI-этап экспорта rigged FBX в GLB с сохранением skeleton и skinning.
+- [x] `workflows/04_rig.json` — native SkinTokens API graph (draft; rigged GLB output).
 - [x] Создать manifest с объявленными inputs, outputs и compatibility metadata.
 - [ ] Проверить API-format JSON и классы узлов через ComfyUI.
 - [ ] Провести runtime-тест каждого workflow отдельно.
@@ -50,10 +49,10 @@
 - [ ] Views: Left, Back, Right независимо; повторный запуск одного вида.
 - [ ] Reconstruction: корректный вход из четырёх views и валидный 3D output.
 - [ ] Rig: валидный rigged output и сохранность исходной модели.
-- [ ] Проверить экспорт rigged GLB; FBX-only не закрывает критерий готовности.
+- [ ] Проверить, что SkinTokens сохраняет skeleton, skin weights, материалы и текстуры в итоговом GLB.
 - [ ] Полный сценарий от промпта до rigged 3D.
 - [ ] Зафиксировать реальные версии ComfyUI, custom nodes и результаты тестов.
 
 ## Текущий статус
 
-Этап 0 выполнен. Этапы 2 и 3 имеют первые draft-артефакты. Все workflow и новый блокнот пока имеют статус «реализовано, не проверено»; runtime-тесты на Colab/T4 не выполнялись. Rig draft выдаёт FBX, а не GLB.
+Этап 0 выполнен. Этапы 2 и 3 имеют первые draft-артефакты. Все workflow и новый блокнот пока имеют статус «реализовано, не проверено»; runtime-тесты на Colab/T4 не выполнялись. Rig draft на базе SkinTokens выдаёт GLB напрямую, но runtime-тест на Colab/T4 ещё не выполнен.
