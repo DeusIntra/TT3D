@@ -33,7 +33,18 @@
         "RemoveBackground",
         "ImageCropToMask",
         "SaveImageAdvanced"
-      ]
+      ],
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
     },
     "02_views.json": {
       "status": "source-derived single-view variant; runtime validation pending",
@@ -71,7 +82,18 @@
         "ImageCropToMask",
         "SaveImageAdvanced"
       ],
-      "notes": "Uses one 1024x1024 latent per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook."
+      "notes": "Uses one 1024x1024 latent per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
     },
     "03_reconstruction.json": {
       "status": "source-derived and decoupled; runtime validation pending",
@@ -106,7 +128,17 @@
       "output": {
         "format": "GLB/3D file; final extension must be verified"
       },
-      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded from this graph."
+      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded from this graph.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Pixal3D Multi-View Conditioning",
+          "Trellis2",
+          "ComfyUI 3D mesh processing/export"
+        ]
+      }
     },
     "04_rig.json": {
       "status": "schema-derived from ComfyUI-UniRig example; runtime validation pending",
@@ -134,7 +166,13 @@
         "repository": "https://github.com/PozzettiAndrea/ComfyUI-UniRig",
         "commit": "69ee59dc459d2da7cb0291930c1f944886c31d7c",
         "precision": "fp16",
-        "attention": "sdpa"
+        "attention": "sdpa",
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "PozzettiAndrea/ComfyUI-UniRig"
+        ]
       },
       "notes": "This node pack's supplied example produces FBX. A verified rigged-GLB export path is still required."
     }
