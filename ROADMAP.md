@@ -29,7 +29,8 @@
 - [ ] `workflows/01_front.json` — Front.
 - [ ] `workflows/02_views.json` — один view за запуск, Front как вход.
 - [ ] `workflows/03_reconstruction.json` — reconstruction.
-- [ ] `workflows/04_rig.json` — rigging.
+- [x] `workflows/04_rig.json` — UniRig API graph (draft; FBX output).
+- [ ] Найти/реализовать ComfyUI-этап экспорта rigged FBX в GLB с сохранением skeleton и skinning.
 - [ ] Для каждого workflow создать manifest совместимости, inputs и outputs.
 - [ ] Проверить API-format JSON и классы узлов через ComfyUI.
 - [ ] Провести runtime-тест каждого workflow отдельно.
@@ -49,6 +50,7 @@
 - [ ] Views: Left, Back, Right независимо; повторный запуск одного вида.
 - [ ] Reconstruction: корректный вход из четырёх views и валидный 3D output.
 - [ ] Rig: валидный rigged output и сохранность исходной модели.
+- [ ] Проверить экспорт rigged GLB; FBX-only не закрывает критерий готовности.
 - [ ] Полный сценарий от промпта до rigged 3D.
 - [ ] Зафиксировать реальные версии ComfyUI, custom nodes и результаты тестов.
 
