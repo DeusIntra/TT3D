@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "workflow_format": "ComfyUI API prompt JSON",
+  "source_branch": "feature/comfyui-atomic-workflows",
+  "workflows": {
+    "01_front.json": {
+      "status": "source-derived; runtime validation pending",
+      "action": "Generate Front and normalize background",
+      "inputs": {
+        "character_prompt": {
+          "node": "402:452",
+          "input": "prompt",
+          "placeholder": "__CHARACTER_PROMPT__"
+        },
+        "seed": {
+          "node": "402:458",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "403",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "403",
+        "format": "PNG"
+      },
+      "required_nodes": [
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ]
+    },
+    "02_views.json": {
+      "status": "source-derived single-view variant; runtime validation pending",
+      "action": "Generate one selected view from Front",
+      "inputs": {
+        "front_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__FRONT_IMAGE__"
+        },
+        "view_prompt": {
+          "node": "411:574",
+          "input": "prompt",
+          "placeholder": "__VIEW_PROMPT__"
+        },
+        "seed": {
+          "node": "411:558",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "344",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "344",
+        "format": "PNG"
+      },
+      "required_nodes": [
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ],
+      "notes": "Uses one 1024x1024 latent per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook."
+    },
+    "03_reconstruction.json": {
+      "status": "not yet committed",
+      "action": "Reconstruct 3D from four canonical view images",
+      "inputs": {
+        "front_image": "LoadImage",
+        "left_image": "LoadImage",
+        "back_image": "LoadImage",
+        "right_image": "LoadImage"
+      },
+      "output": {
+        "format": "GLB/3D file; final extension must be verified"
+      },
+      "notes": "Must be extracted from the complete source graph and decoupled from generation branches before committing."
+    },
+    "04_rig.json": {
+      "status": "schema-derived from ComfyUI-UniRig example; runtime validation pending",
+      "action": "Rig reconstructed mesh",
+      "inputs": {
+        "input_mesh": {
+          "node": "1",
+          "input": "file_path",
+          "placeholder": "__INPUT_MESH__"
+        },
+        "output_name": {
+          "node": "3",
+          "input": "fbx_name",
+          "placeholder": "__OUTPUT_NAME__"
+        }
+      },
+      "output": {
+        "node": "4",
+        "format": "FBX with skeleton and skinning"
+      },
+      "required_nodes": [
+        "PozzettiAndrea/ComfyUI-UniRig"
+      ],
+      "compatibility": {
+        "repository": "https://github.com/PozzettiAndrea/ComfyUI-UniRig",
+        "commit": "69ee59dc459d2da7cb0291930c1f944886c31d7c",
+        "precision": "fp16",
+        "attention": "sdpa"
+      },
+      "notes": "This node pack's supplied example produces FBX. A verified rigged-GLB export path is still required."
+    }
+  }
+}
