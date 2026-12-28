@@ -93,17 +93,13 @@
   },
   "402:452": {
     "inputs": {
-      "negative_prompt": "portrait, headshot, bust shot, waist-up, close-up, cropped head, cropped hands, cropped feet, partial body, out of frame, three-quarter camera view, multiple characters, text, watermark, floating accessories, detached hair,",
+      "negative_prompt": "2D illustration, flat anime screenshot, manga panel, cel-shaded drawing, hand-drawn line art, ink outlines, black contour lines, copied original contours, flat painted colors, original source pose, arms hanging down, lowered arms, clenched fists, closed hands, stiff shoulders, cropped body, portrait, headshot, waist-up, cropped head, cropped hands, cropped feet, out of frame, three-quarter camera view, multiple characters, text, watermark, floating accessories, detached hair",
       "resolution": 1024,
       "clip": [
         "402:453",
         0
       ],
       "prompt": "__I2I_PROMPT__",
-      "vae": [
-        "402:454",
-        0
-      ],
       "images.image_1": [
         "802",
         0
