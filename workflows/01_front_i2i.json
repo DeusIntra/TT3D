@@ -104,10 +104,12 @@
         "402:454",
         0
       ],
-      "images": [
-        "802",
-        0
-      ]
+      "images": {
+        "image_1": [
+          "802",
+          0
+        ]
+      }
     },
     "class_type": "TextEncodeQwenImage21",
     "_meta": {
