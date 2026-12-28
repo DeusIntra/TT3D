@@ -19,7 +19,7 @@
 ## Этап 1. Инвентаризация v7.6 и workflow
 
 - [ ] Составить карту работающих функций v7.6: установка ComfyUI, CLI/API, запуск сервера, ожидание, получение outputs, storage, backup и validation.
-- [x] Установить исходный PixelArtistry workflow и определить custom nodes для каждого этапа.
+- [x] Инвентаризировать PixelArtistry workflow и выделить исходный граф реконструкции.
 - [x] Выделить статические графы Front, Views, Reconstruction и Rig по зависимостям узлов.
 - [x] Проверить границу: генерация изображений и реконструкция — ComfyUI; прежний Python UniRig заменён на ComfyUI-SkinTokens.
 - [x] Зафиксировать inputs, outputs и compatibility metadata в `workflows/manifest.json`.
@@ -28,10 +28,11 @@
 
 - [x] `workflows/01_front.json` — Front (draft).
 - [x] `workflows/02_views.json` — один view за запуск, Front как вход (draft).
-- [x] `workflows/03_reconstruction.json` — four independent LoadImage inputs (draft).
+- [x] `workflows/03_reconstruction.json` — Hunyuan3D-2mv, four independent LoadImage inputs, untextured GLB (draft).
 - [x] `workflows/04_rig.json` — native SkinTokens API graph (draft; rigged GLB output).
 - [x] Создать manifest с объявленными inputs, outputs и compatibility metadata.
-- [ ] Проверить API-format JSON и классы узлов через ComfyUI.
+- [x] Адаптировать официальный ComfyUI HY 3D 2.0 MV graph к API prompt JSON.
+- [ ] Проверить API-format JSON и классы узлов через целевой ComfyUI runtime.
 - [ ] Провести runtime-тест каждого workflow отдельно.
 
 ## Этап 3. Notebook refactor
@@ -47,7 +48,7 @@
 
 - [ ] Front: запуск, повторный запуск, REPLACE_EXISTING.
 - [ ] Views: Left, Back, Right независимо; повторный запуск одного вида.
-- [ ] Reconstruction: корректный вход из четырёх views и валидный 3D output.
+- [ ] Reconstruction: Hunyuan3D-2mv получает четыре views и создаёт валидный untextured GLB.
 - [ ] Rig: валидный rigged output и сохранность исходной модели.
 - [ ] Проверить, что SkinTokens сохраняет skeleton, skin weights, материалы и текстуры в итоговом GLB.
 - [ ] Полный сценарий от промпта до rigged 3D.
@@ -55,4 +56,4 @@
 
 ## Текущий статус
 
-Этап 0 выполнен. Этапы 2 и 3 имеют первые draft-артефакты. Все workflow и новый блокнот пока имеют статус «реализовано, не проверено»; runtime-тесты на Colab/T4 не выполнялись. Rig draft на базе SkinTokens выдаёт GLB напрямую, но runtime-тест на Colab/T4 ещё не выполнен.
+Базовая ComfyUI/Pixal3D-ветка влита в main. В `feature/hunyuan3d-comfyui` реконструкция заменена на нативный Hunyuan3D-2mv; текстурирование в этом workflow отсутствует, результат — untextured GLB. Адаптация официального ComfyUI workflow и обновлённый блокнот v9.2 созданы, но runtime-тесты на Colab/T4 ещё не выполнялись. Rig draft на базе SkinTokens выдаёт GLB напрямую, его runtime-тест также ожидает проверки.
