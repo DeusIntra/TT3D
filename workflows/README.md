@@ -6,14 +6,26 @@ All committed workflow files use ComfyUI API prompt JSON. The notebook loads the
 |---|---|---|
 | `01_front.json` | Generate normalized Front | Draft created; runtime test pending |
 | `02_views.json` | Generate one selected view | Draft created; runtime test pending |
-| `03_reconstruction.json` | Reconstruct 3D from four images | Draft created; runtime test pending |
+| `03_reconstruction.json` | Reconstruct an untextured 3D mesh from four images with Hunyuan3D-2mv | Official ComfyUI core graph adapted to API format; runtime test pending |
 | `04_rig.json` | Rig reconstructed mesh | SkinTokens API draft; outputs GLB; runtime test pending |
 
 The Views workflow is reused for Left, Back, and Right; the notebook supplies the source Front, view-specific prompt, seed, and output prefix. The reconstruction graph consumes four saved images through four LoadImage nodes, without executing image generation again.
 
+## Hunyuan3D-2mv reconstruction
+
+The reconstruction workflow is based on the official ComfyUI **HY 3D 2.0 MV** template and uses native ComfyUI nodes: `ImageOnlyCheckpointLoader`, `CLIPVisionEncode`, `Hunyuan3Dv2ConditioningMultiView`, `EmptyLatentHunyuan3Dv2`, `VAEDecodeHunyuan3D`, `VoxelToMesh`, and `SaveGLB`.
+
+Model checkpoint:
+
+- Repository: [Comfy-Org/hunyuan3D_2.0_repackaged](https://huggingface.co/Comfy-Org/hunyuan3D_2.0_repackaged)
+- File: `split_files/hunyuan3d-dit-v2-mv_fp16.safetensors` (~4.59 GB)
+- Destination: `ComfyUI/models/checkpoints/hunyuan3d-dit-v2-mv_fp16.safetensors`
+
+The native Hunyuan3D-2mv ComfyUI workflow currently generates geometry only. It outputs an untextured GLB; the Pixal3D/Trellis texture, UV and PBR-baking stages are not part of this branch's reconstruction graph. No additional custom node pack is required for Hunyuan3D.
+
 ## Rig workflow
 
-The rig draft uses [ComfyUI-SkinTokens](https://github.com/Aero-Ex/ComfyUI-SkinTokens), pinned to commit `c02e93548cc39fd09e5156e551d171b62e9c225f`. It takes the reconstruction GLB and writes a rigged GLB directly. The native node pack does not require Blender, flash-attn, transformers or diffusers. Its checkpoint is `skintokens_int8_convrot.safetensors` from [Aero-Ex/ComfyUI-SkinToken](https://huggingface.co/Aero-Ex/ComfyUI-SkinToken).
+The rig draft uses [ComfyUI-SkinTokens](https://github.com/Aero-Ex/ComfyUI-SkinTokens), pinned to commit `c02e93548cc39fd09e5156e551d171b62e9c225f`. It takes the reconstruction GLB and writes a rigged GLB directly. Existing materials and textures are preserved when present. The native node pack does not require Blender, flash-attn, transformers or diffusers. Its checkpoint is `skintokens_int8_convrot.safetensors` from [Aero-Ex/ComfyUI-SkinToken](https://huggingface.co/Aero-Ex/ComfyUI-SkinToken).
 
 ## Compatibility
 
