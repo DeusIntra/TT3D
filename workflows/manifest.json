@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "workflow_format": "ComfyUI API prompt JSON",
-  "source_branch": "feature/comfyui-atomic-workflows",
+  "source_branch": "feature/hunyuan3d-comfyui",
   "workflows": {
     "01_front.json": {
       "status": "source-derived; runtime validation pending",
@@ -100,49 +100,66 @@
       }
     },
     "03_reconstruction.json": {
-      "status": "source-derived and decoupled; runtime validation pending",
-      "action": "Reconstruct 3D from four canonical view images",
+      "status": "official ComfyUI core Hunyuan3D-2mv graph adapted to API prompt JSON; runtime validation pending",
+      "action": "Reconstruct an untextured 3D mesh from four canonical view images",
       "inputs": {
         "front_image": {
-          "node": "802",
+          "node": "3",
           "input": "image",
           "placeholder": "__FRONT_IMAGE__"
         },
         "left_image": {
-          "node": "803",
+          "node": "5",
           "input": "image",
           "placeholder": "__LEFT_IMAGE__"
         },
         "back_image": {
-          "node": "804",
+          "node": "7",
           "input": "image",
           "placeholder": "__BACK_IMAGE__"
         },
         "right_image": {
-          "node": "805",
+          "node": "9",
           "input": "image",
           "placeholder": "__RIGHT_IMAGE__"
         },
+        "seed": {
+          "node": "13",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
         "output_prefix": {
-          "node": "701",
+          "node": "16",
           "input": "filename_prefix",
           "placeholder": "__OUTPUT_PREFIX__"
         }
       },
       "output": {
-        "node": "701",
-        "format": "GLB"
+        "node": "16",
+        "format": "GLB",
+        "geometry_only": true,
+        "textured": false
       },
-      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded. MeshToFile3D serializes the final mesh as GLB before Save3DAdvanced writes it.",
+      "notes": "Uses native ComfyUI Hunyuan3D-2mv shape generation. The current native Hunyuan3D-2mv ComfyUI workflow produces an untextured mesh; Pixal3D/Trellis texture stages are removed.",
+      "required_nodes": [
+        "ImageOnlyCheckpointLoader",
+        "ModelSamplingAuraFlow",
+        "CLIPVisionEncode",
+        "Hunyuan3Dv2ConditioningMultiView",
+        "EmptyLatentHunyuan3Dv2",
+        "KSampler",
+        "VAEDecodeHunyuan3D",
+        "VoxelToMesh",
+        "SaveGLB"
+      ],
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
         "runtime_tested": false,
-        "required_custom_nodes": [
-          "Pixal3D Multi-View Conditioning",
-          "Trellis2",
-          "ComfyUI 3D mesh processing/export"
-        ]
+        "required_custom_nodes": [],
+        "model_repo": "Comfy-Org/hunyuan3D_2.0_repackaged",
+        "model_file": "split_files/hunyuan3d-dit-v2-mv_fp16.safetensors",
+        "model_destination": "models/checkpoints/hunyuan3d-dit-v2-mv_fp16.safetensors"
       }
     },
     "04_rig.json": {
