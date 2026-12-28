@@ -244,7 +244,7 @@
         "ImageCropToMask",
         "SaveImageAdvanced"
       ],
-      "notes": "Source image connects to TextEncodeQwenImage21.image_1 with the existing Qwen 2.1 VAE. KSampler uses the latent returned by the encoder. Same Qwen 2.1 model files as 01_front.json.",
+      "notes": "Source image connects to TextEncodeQwenImage21.images (autogrow reference-image input) with the existing Qwen 2.1 VAE. KSampler uses the latent returned by the encoder. Same Qwen 2.1 model files as 01_front.json.",
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
