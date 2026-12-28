@@ -4,7 +4,8 @@ All committed workflow files use ComfyUI API prompt JSON. The notebook loads the
 
 | File | User action | Status |
 |---|---|---|
-| `01_front.json` | Generate normalized Front | Draft created; runtime test pending |
+| `01_front.json` | Generate normalized Front from text | Draft created; runtime test pending |
+| `01_front_i2i.json` | Generate normalized Front from one uploaded reference image | Qwen Image 2.1 reference-image conditioning; runtime test pending |
 | `02_views.json` | Generate one selected view | Draft created; runtime test pending |
 | `03_reconstruction.json` | Reconstruct an untextured 3D mesh from four images with Hunyuan3D-2mv | Official ComfyUI core graph adapted to API format; runtime test pending |
 | `04_rig.json` | Rig reconstructed mesh | SkinTokens API draft; outputs GLB; runtime test pending |
@@ -34,3 +35,7 @@ All four workflows target ComfyUI API prompt JSON. Node-class availability is ch
 ## Status rules
 
 A JSON file is not considered working until it is submitted to the target ComfyUI runtime and its output file is validated. See `manifest.json` for the status and declared inputs of each workflow.
+
+## Image-to-image Front
+
+When `RUN_MODE="i2i"`, the notebook requests one PNG/JPG/JPEG image in an early upload cell and runs `01_front_i2i.json` instead of `01_front.json`. The workflow uses the same Qwen Image 2.1 diffusion model, text encoder and VAE as text-to-image. The source image connects to the documented `TextEncodeQwenImage21.image_1` reference input and its returned latent is sampled. Left, Back, Right, Hunyuan3D-2mv reconstruction and Rig remain unchanged.
