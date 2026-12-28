@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "workflow_format": "ComfyUI API prompt JSON",
+  "source_branch": "feature/comfyui-atomic-workflows",
+  "workflows": {
+    "01_front.json": {
+      "status": "source-derived; runtime validation pending",
+      "action": "Generate Front and normalize background",
+      "inputs": {
+        "character_prompt": {
+          "node": "402:452",
+          "input": "prompt",
+          "placeholder": "__CHARACTER_PROMPT__"
+        },
+        "seed": {
+          "node": "402:458",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "403",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "403",
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
+      },
+      "required_nodes": [
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ],
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
+    },
+    "02_views.json": {
+      "status": "source-derived single-view variant; runtime validation pending",
+      "action": "Generate one selected view from Front",
+      "inputs": {
+        "front_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__FRONT_IMAGE__"
+        },
+        "view_prompt": {
+          "node": "411:574",
+          "input": "prompt",
+          "placeholder": "__VIEW_PROMPT__"
+        },
+        "seed": {
+          "node": "411:558",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "344",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "344",
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
+      },
+      "required_nodes": [
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ],
+      "notes": "One 1024x1024 RGB composite per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
+    },
+    "03_reconstruction.json": {
+      "status": "source-derived and decoupled; runtime validation pending",
+      "action": "Reconstruct 3D from four canonical view images",
+      "inputs": {
+        "front_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__FRONT_IMAGE__"
+        },
+        "left_image": {
+          "node": "803",
+          "input": "image",
+          "placeholder": "__LEFT_IMAGE__"
+        },
+        "back_image": {
+          "node": "804",
+          "input": "image",
+          "placeholder": "__BACK_IMAGE__"
+        },
+        "right_image": {
+          "node": "805",
+          "input": "image",
+          "placeholder": "__RIGHT_IMAGE__"
+        },
+        "output_prefix": {
+          "node": "701",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "701",
+        "format": "GLB"
+      },
+      "notes": "Consumes four independent LoadImage inputs. Image generation nodes are excluded. MeshToFile3D serializes the final mesh as GLB before Save3DAdvanced writes it.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Pixal3D Multi-View Conditioning",
+          "Trellis2",
+          "ComfyUI 3D mesh processing/export"
+        ]
+      }
+    },
+    "04_rig.json": {
+      "status": "source-derived from native ComfyUI-SkinTokens API schema; runtime validation pending",
+      "action": "Rig reconstructed GLB and save a rigged GLB",
+      "inputs": {
+        "input_mesh": {
+          "node": "1",
+          "input": "model_file",
+          "placeholder": "__INPUT_MESH__"
+        },
+        "seed": {
+          "node": "3",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "4",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "4",
+        "format": "GLB"
+      },
+      "required_nodes": [
+        "Load3DAdvanced",
+        "SkinTokensModelLoader",
+        "SkinTokensGenerator",
+        "SaveGLB"
+      ],
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Aero-Ex/ComfyUI-SkinTokens"
+        ],
+        "custom_node_commit": "c02e93548cc39fd09e5156e551d171b62e9c225f",
+        "model_repo": "Aero-Ex/ComfyUI-SkinToken",
+        "model_file": "checkpoints/skintokens_int8_convrot.safetensors"
+      },
+      "notes": "Native ComfyUI port. Outputs rigged GLB directly; preserves materials, textures and glTF hierarchy. Does not require Blender, flash-attn, transformers or diffusers."
+    }
+  }
+}

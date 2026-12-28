@@ -1,0 +1,62 @@
+{
+  "1": {
+    "class_type": "Load3DAdvanced",
+    "inputs": {
+      "model_file": "__INPUT_MESH__",
+      "viewport_state": {},
+      "width": 1024,
+      "height": 1024
+    },
+    "_meta": {
+      "title": "Load 3D Mesh"
+    }
+  },
+  "2": {
+    "class_type": "SkinTokensModelLoader",
+    "inputs": {
+      "model_name": "skintokens_int8_convrot.safetensors"
+    },
+    "_meta": {
+      "title": "Load SkinTokens Model"
+    }
+  },
+  "3": {
+    "class_type": "SkinTokensGenerator",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "model_3d": [
+        "1",
+        0
+      ],
+      "seed": "__SEED__",
+      "num_beams": 10,
+      "top_k": 5,
+      "top_p": 0.95,
+      "temperature": 1,
+      "repetition_penalty": 2,
+      "use_skeleton": false,
+      "bone_names": "mixamo",
+      "postprocess": false,
+      "skeleton_style": "articulation"
+    },
+    "_meta": {
+      "title": "SkinTokens Rig Generator"
+    }
+  },
+  "4": {
+    "class_type": "SaveGLB",
+    "inputs": {
+      "mesh": [
+        "3",
+        0
+      ],
+      "filename_prefix": "__OUTPUT_PREFIX__"
+    },
+    "_meta": {
+      "title": "Save Rigged GLB"
+    }
+  }
+}
