@@ -204,6 +204,58 @@
         "model_file": "checkpoints/skintokens_int8_convrot.safetensors"
       },
       "notes": "Native ComfyUI port. Outputs rigged GLB directly; preserves materials, textures and glTF hierarchy. Does not require Blender, flash-attn, transformers or diffusers."
+    },
+    "01_front_i2i.json": {
+      "status": "derived from the existing Qwen Image 2.1 Front workflow using documented reference-image and VAE-latent inputs; runtime validation pending",
+      "action": "Transform one uploaded source image into a normalized full-body Front reference",
+      "inputs": {
+        "source_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__SOURCE_IMAGE__"
+        },
+        "i2i_prompt": {
+          "node": "402:452",
+          "input": "prompt",
+          "placeholder": "__I2I_PROMPT__"
+        },
+        "seed": {
+          "node": "402:458",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "403",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "403",
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
+      },
+      "required_nodes": [
+        "LoadImage",
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ],
+      "notes": "Source image connects to TextEncodeQwenImage21.image_1 with the existing Qwen 2.1 VAE. KSampler uses the latent returned by the encoder. Same Qwen 2.1 model files as 01_front.json.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
     }
   }
 }
