@@ -206,7 +206,7 @@
       "notes": "Native ComfyUI port. Outputs rigged GLB directly; preserves materials, textures and glTF hierarchy. Does not require Blender, flash-attn, transformers or diffusers."
     },
     "01_front_i2i.json": {
-      "status": "revised from documented Qwen Image 2.1 reference-only conditioning; runtime validation pending",
+      "status": "runtime-tested successfully on Google Colab with NVIDIA T4",
       "action": "Transform one uploaded source image into a normalized full-body Front reference",
       "inputs": {
         "source_image": {
@@ -248,13 +248,14 @@
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
-        "runtime_tested": false,
+        "runtime_tested": true,
         "required_custom_nodes": [
           "Qwen Image 2.1 nodes",
           "BiRefNet background removal",
           "ImageCropToMask",
           "SaveImageAdvanced"
-        ]
+        ],
+        "runtime_tested_on": "Google Colab / NVIDIA T4"
       }
     }
   }
