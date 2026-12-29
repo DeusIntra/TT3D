@@ -256,6 +256,63 @@
           "SaveImageAdvanced"
         ]
       }
+    },
+    "01_front_i2i_injection.json": {
+      "status": "derived from the existing Qwen Image 2.1 I2I workflow; runtime validation pending",
+      "action": "Transform a character source image using an optional second clothing reference image",
+      "inputs": {
+        "source_image": {
+          "node": "802",
+          "input": "image",
+          "placeholder": "__SOURCE_IMAGE__"
+        },
+        "injection_image": {
+          "node": "803",
+          "input": "image",
+          "placeholder": "__INJECTION_IMAGE__"
+        },
+        "i2i_prompt": {
+          "node": "402:452",
+          "input": "prompt",
+          "placeholder": "__I2I_PROMPT__"
+        },
+        "seed": {
+          "node": "402:458",
+          "input": "seed",
+          "placeholder": "__SEED__"
+        },
+        "output_prefix": {
+          "node": "403",
+          "input": "filename_prefix",
+          "placeholder": "__OUTPUT_PREFIX__"
+        }
+      },
+      "output": {
+        "node": "403",
+        "format": "PNG",
+        "dimensions": "1024x1024",
+        "color": "RGB composite with black background; ImageCropToMask does not output alpha"
+      },
+      "required_nodes": [
+        "LoadImage",
+        "Qwen Image 2.1",
+        "LoadBackgroundRemovalModel",
+        "RemoveBackground",
+        "ImageCropToMask",
+        "SaveImageAdvanced"
+      ],
+      "notes": "The primary character image is connected to TextEncodeQwenImage21 through images.image_1; the optional clothing reference is connected through images.image_2. Both are vision-reference inputs. The VAE input remains disconnected so reference images are not spliced into the conditioning as VAE reference latents. The notebook prompt assigns image 1 as the character identity source and image 2 as clothing-only design reference.",
+      "compatibility": {
+        "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
+        "comfyui_branch": "main",
+        "runtime_tested": false,
+        "required_custom_nodes": [
+          "Qwen Image 2.1 nodes",
+          "BiRefNet background removal",
+          "ImageCropToMask",
+          "SaveImageAdvanced"
+        ]
+      }
     }
   }
 }
