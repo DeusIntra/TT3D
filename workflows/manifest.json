@@ -206,7 +206,7 @@
       "notes": "Native ComfyUI port. Outputs rigged GLB directly; preserves materials, textures and glTF hierarchy. Does not require Blender, flash-attn, transformers or diffusers."
     },
     "01_front_i2i.json": {
-      "status": "runtime-tested successfully on Google Colab with NVIDIA T4",
+      "status": "Qwen Image Edit graph aligned with v7.6; updated graph pending runtime test",
       "action": "Transform one uploaded source image into a normalized full-body Front reference",
       "inputs": {
         "source_image": {
@@ -244,18 +244,17 @@
         "ImageCropToMask",
         "SaveImageAdvanced"
       ],
-      "notes": "One source image is passed to TextEncodeQwenImage21 through the API autogrow input key images.image_1. Optional text-only design changes are appended to the I2I prompt in the notebook; no second image or second reference slot is used. The VAE input on the encoder is intentionally disconnected: this keeps the image as text-encoder reference conditioning without splicing its VAE latents into positive and negative conditioning, reducing source-composition/style lock while retaining character reference. The separate VAE loader remains connected to VAEDecode. KSampler uses the empty latent returned by the encoder. Same Qwen 2.1 model files as 01_front.json.",
+      "notes": "One source image is passed to TextEncodeQwenImage21 through the API autogrow input key images.image_1. The VAE input is connected, matching the proven Qwen Image Edit conditioning path used for the views. KSampler receives an EmptyLatentImage through ComfySwitchNode (switch=true); the encoder's latent output remains available on the alternate switch input. Optional text-only design changes are appended to the I2I prompt in the notebook; no second image or second reference slot is used. Same Qwen 2.1 model files as 01_front.json. CFG remains 3.",
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
-        "runtime_tested": true,
+        "runtime_tested": false,
         "required_custom_nodes": [
           "Qwen Image 2.1 nodes",
           "BiRefNet background removal",
           "ImageCropToMask",
           "SaveImageAdvanced"
-        ],
-        "runtime_tested_on": "Google Colab / NVIDIA T4"
+        ]
       }
     }
   }
