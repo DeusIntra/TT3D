@@ -56,4 +56,4 @@
 
 ## Текущий статус
 
-Базовая ComfyUI/Pixal3D-ветка влита в main. В `feature/hunyuan3d-comfyui` реконструкция заменена на нативный Hunyuan3D-2mv; текстурирование в этом workflow отсутствует, результат — untextured GLB. Адаптация официального ComfyUI workflow и обновлённый блокнот v9.2 созданы, но runtime-тесты на Colab/T4 ещё не выполнялись. Rig draft на базе SkinTokens выдаёт GLB напрямую, его runtime-тест также ожидает проверки.
+Базовая ComfyUI/Pixal3D-ветка влита в main. В `feature/hunyuan3d-comfyui` реконструкция заменена на нативный Hunyuan3D-2mv; текстурирование в этом workflow отсутствует, результат — untextured GLB. Адаптация официального ComfyUI workflow и обновлённый блокнот v9.3 созданы, но runtime-тесты на Colab/T4 ещё не выполнялись. Rig draft на базе SkinTokens выдаёт GLB напрямую, его runtime-тест также ожидает проверки.
