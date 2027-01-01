@@ -30,7 +30,7 @@ Workflow synchronization uses Git and file hashes: unchanged local workflow file
 
 - `sources/ComfyUI_Text_to_3D_v7.6.ipynb` — known-working ComfyUI reference.
 - `sources/ComfyUI_Text_to_3D_v9_1.ipynb` — ComfyUI/Pixal3D baseline merged into `main`.
-- `sources/ComfyUI_Text_to_3D_v9_2_Hunyuan3D.ipynb` — Hunyuan3D-2mv branch notebook; runtime validation pending.
+- `sources/ComfyUI_Text_to_3D_v9_3_Hunyuan3D.ipynb` — Hunyuan3D-2mv branch notebook v9.3 with optional per-view detail prompts; runtime validation pending.
 - `sources/Text_to_3D_v9_0_Hunyuan3D_T4.ipynb` — historical reference for Hunyuan3D-2mv parameters; the current branch runs Hunyuan through native ComfyUI nodes.
 - `sources/Text_to_3D_v8.5_TZ.md` — updated technical requirements.
 - `sources/Text_to_3D_v8.5_Documentation.md` — updated user and architecture documentation.
