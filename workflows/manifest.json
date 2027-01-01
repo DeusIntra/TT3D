@@ -86,7 +86,7 @@
         "ImageCropToMask",
         "SaveImageAdvanced"
       ],
-      "notes": "One 1024x1024 RGB composite per view. Reused for Left, Back and Right; the view-specific prompt is supplied by the notebook.",
+      "notes": "One 1024x1024 RGB composite is generated per invocation. The notebook combines the shared character design brief, shared positive A-pose, and exactly one selected camera-view instruction (Left, Back or Right). The workflow uses the generated Front image as its visual reference; it does not generate a four-view sheet.",
       "compatibility": {
         "comfyui_repo": "https://github.com/Comfy-Org/ComfyUI",
         "comfyui_branch": "main",
